@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { GET, POST } from '../api/review.js';
+
+const post = body => POST(new Request('http://x/api/review', { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body) }));
+const realFetch = globalThis.fetch;
+const gemini = replies => { let n = 0; const calls = []; globalThis.fetch = async (url, o) => { calls.push({ url, body: JSON.parse(o.body) }); const r = replies[Math.min(n++, replies.length - 1)]; return typeof r === 'number' ? new Response('{}', { status: r }) : Response.json({ candidates: [{ content: { parts: [{ text: typeof r === 'string' ? r : JSON.stringify(r) }] } }] }); }; return calls; };
+test.afterEach(() => { globalThis.fetch = realFetch; delete process.env.GEMINI_API_KEY; });
+
+test('without a key the site says AI is off', async () => {
+  assert.deepEqual(await (await GET()).json(), { ai: false });
+  assert.equal((await post({ text: 'a website' })).status, 503);
+});
+
+test('bad input is refused before any AI call', async () => {
+  process.env.GEMINI_API_KEY = 'k'; const calls = gemini([{ items: [] }]);
+  for (const b of ['not json', {}, { text: '' }, { text: 5 }, { text: 'x'.repeat(4001) }]) assert.equal((await post(b)).status, 400);
+  assert.equal(calls.length, 0);
+});
+
+test('unknown topics and stances from the AI are dropped', async () => {
+  process.env.GEMINI_API_KEY = 'k';
+  gemini([{ items: [{ quote: 'website', topic: 'deliverable', stance: 'wanted' }, { quote: 'x', topic: 'price', stance: 'wanted' }, { quote: 'y', topic: 'look', stance: 'confirmed' }, null] }]);
+  assert.deepEqual((await (await post({ text: 'a website' })).json()).items, [{ quote: 'website', topic: 'deliverable', stance: 'wanted', conflicts_with: [] }]);
+});
+
+test('a busy model falls through to the next one; the older JSON format is tried after a 400', async () => {
+  process.env.GEMINI_API_KEY = 'k';
+  let calls = gemini([429, { items: [] }]); assert.equal((await post({ text: 'a website' })).status, 200); assert.notEqual(calls[0].url, calls[1].url);
+  calls = gemini([400, { items: [] }]); assert.equal((await post({ text: 'a website' })).status, 200); assert.equal(calls[0].url, calls[1].url); assert.ok(calls[1].body.generationConfig.responseMimeType);
+});
+
+test('when Gemini fails or sends nonsense, the page gets a clear error', async () => {
+  process.env.GEMINI_API_KEY = 'k';
+  gemini([503]); assert.equal((await post({ text: 'a website' })).status, 502);
+  gemini(['not json']); assert.equal((await post({ text: 'a website' })).status, 502);
+});

@@ -61,8 +61,9 @@ const METHOD = /\b(whatsapp|message|call(?:ing)?|phone|e-?mail|form|cart|checkou
 const DELEGATED = /\b(?:you|u|aap|builder) (?:can )?(?:decide|choose|pick)\b|\b(?:up to|upto) (?:you|u)\b|\byour (?:choice|call)\b|\bwhatever you (?:think|feel|like|want)\b|\bas you (?:like|wish)\b|\baap dekh lo\b/;
 
 const VAGUE = [
-  ['deadline', /\b(?:asap|as soon as possible|urgent(?:ly)?|soon|quick(?:ly)?|fast(?!er)(?! (?:loading|website|site))|jaldi(?: se)?|early|no rush|no hurry|whenever|anytime)\b/g],
-  ['budget', /\b(?:cheap|affordable|reasonable(?: price)?|low budget|tight budget|budget is (?:low|tight|flexible|limited|small)|not too expensive)\b/g],
+  ['deadline', /\b(?:asap|as soon as possible|urgent(?:ly)?|soon|quick(?:ly)?|fast(?!er)(?! (?:loading|website|site))|jaldi(?: se)?|early|no rush|no hurry|whenever|anytime|flexible (?:on|with|about) (?:the )?(?:time|timing|dates?|deadline))\b/g],
+  ['budget', /\b(?:cheap|affordable|reasonable(?: price)?|low budget|tight budget|budget is (?:low|tight|flexible|limited|small|not (?:fixed|decided|final))|not too expensive)\b/g],
+  ['look', /\blike (?!to\b|if\b|it\b|we\b|you\b)\w+ but \w+(?: \w+)?/g],
   ['look', /\b(?:something )?(?:modern|simple|nice|clean|cool|professional|premium|beautiful|attractive|fancy|minimal(?:ist)?|elegant|bold|unique|trendy|stylish|classy|user[- ]friendly|eye[- ]catching|basic|acc?hh?[aie]|badhiya|sundar)(?:(?:,| and| aur|, and) (?:modern|simple|nice|clean|cool|professional|premium|beautiful|attractive|fancy|minimal|elegant|bold|unique|trendy|stylish|classy|basic))*(?: (?:sa|si|look|design|feel)\b)?/g],
   ['features', /\b(?:etc|and so on|the usual stuff|some features|all the features|all features|everything a normal \w+ has)\b/g],
   ['page_list', /\b(?:a few|some|several|many|couple of) pages\b/g],
@@ -77,21 +78,22 @@ const FIRM_DATE = `(?:(?:by|before|on|until|till) )?(?:${DAY},? )?(?:\\d{1,2}(?:
 const SOFT_DATE = `(?:(?:launch|live|ready|by|before|on|next|this) )*\\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b|\\b(?:by )?(?:tomorrow|tonight|next week|this week(?:end)?|next month|this month)\\b|\\bkal tak\\b|(?:by |before )?(?:the )?end of (?:the |this |next )?(?:week|month|year|${MONTH})\\b|(?:(?:in|within|take|takes|about) )?\\b${NUM} (?:days?|weeks?|months?)\\b|\\b(?:in|by) ${MONTH}\\b|\\bbefore (?:diwali|christmas|pongal|holi|eid|new year|sankranti|the wedding|the event)\\b`;
 const COLOUR = '(?:black|white|gold(?:en)?|silver|red|blue|navy|green|yellow|orange|pink|purple|maroon|brown|grey|gray|beige|cream|teal)';
 const PAGE = '(?:home(?: ?page)?|about(?: us)?|contact(?: us)?|menu|services?|products?|gallery|portfolio|pricing|prices|faqs?|team|testimonials?|reviews|shop|blog|news|events?|courses?|classes|admissions?|projects?|careers?|locations?|booking|rooms?|work|donate|results|schedule|timetable|facilities|doctors|teachers)';
-const MATERIAL = '(?:photos?|pictures?|pics|images?|text|content|copy|wording|videos?)';
+const MATERIAL = '(?:photos?|pictures?|pics|images?|text|content|copy|wording|writing|articles|videos?)';
 const MONEY = '(?:₹ ?|rs\\.? ?|inr ?|\\$ ?|usd ?)\\d[\\d,]*(?:\\.\\d+)?(?: ?(?:k|lakhs?|thousand)\\b)?|\\d[\\d,]*(?:\\.\\d+)? ?(?:k|lakhs?|thousand|rupees)\\b';
 
 // Features. "wide" means the word has more than one normal way to build it.
 export const FEATURES = [
   ['order', `(?<!in )\\b(?:place |take |accept )?(?:online )?order(?:s|ing)?\\b(?: (?:cakes?|food|online|products?|items?|flowers|books|sweets|tiffins?|(?:on|via|through|by|from) (?:whatsapp|phone|message|call)))*`, true],
   ['booking', `\\b(?:online )?book(?:ing)?s? (?:(?:a|an|the) )?(?:appointments?|tables?|rooms?|slots?|classes|class|tickets?|online|visits?|system|form|session)s?\\b(?: online)?|\\b(?:(?:table|room|appointment|slot|class|ticket|online) bookings?|appointments?|reservations?)\\b`, true],
-  ['payment', `\\b(?:secure )?(?:online )?payments?(?: (?:system|gateway|link|option))?\\b|\\bpay (?:online|on the (?:site|website))\\b`, true],
+  ['payment', `\\b(?:secure )?(?:online )?payments?(?: (?:system|gateway|link|option))?\\b|\\bpay (?:online|(?:by|via|through|with|using) \\w+|on the (?:site|website))\\b`, true],
   ['login', `\\b(?:log ?in|sign ?up|sign ?in|user accounts?|members? area)\\b`, true],
   ['form', `\\b(?:contact|enquiry|inquiry|feedback|admission|registration|quote) form\\b`],
   ['chat', `\\bwhatsapp (?:button|chat|link|icon)\\b|\\blive chat\\b|\\bchatbot\\b`],
-  ['map', `\\b(?:google )?maps?\\b`], ['gallery', `\\b(?:photo |image )?gallery\\b`], ['search', `\\bsearch(?: bar| box)?\\b`],
+  ['map', `\\b(?:google )?maps?\\b`], ['calendar', `\\b(?:events? )?calendar\\b`], ['gallery', `\\b(?:photo |image )?gallery\\b`], ['search', `\\bsearch(?: bar| box)?\\b`],
   ['newsletter', `\\bnewsletter(?: sign-?up)?\\b`], ['reviews', `\\b(?:customer )?(?:reviews|testimonials)\\b`],
   ['dashboard', `\\b(?:admin (?:panel|dashboard)|dashboard)\\b`, true], ['cart', `\\b(?:shopping )?cart\\b`],
-  ['tracking', `\\b(?:order|delivery) tracking\\b`], ['language', `\\b(?:hindi|telugu|tamil|english|kannada|marathi)(?: (?:and|&) \\w+)? (?:version|languages?)\\b`],
+  ['tracking', `\\b(?:order|delivery) tracking\\b`], ['language', `\\b(?:hindi|telugu|tamil|english|kannada|marathi)(?: (?:and|&) \\w+)? (?:version|languages?)\\b|\\bin (?:both )?(?:hindi|telugu|tamil|english|kannada|marathi) (?:and|&) \\w+\\b`],
+  ['mobile', `\\bworks? (?:well )?on (?:mobiles?|phones?)\\b|\\bmobile[- ]friendly\\b|\\bresponsive\\b`],
   ['social', `\\b(?:instagram|facebook|social media)(?: (?:links?|feed|icons?))\\b`], ['notifications', `\\b(?:notifications?|reminders?)\\b`],
   ['donations', `\\b(?:online )?donations?\\b`, true], ['pricelist', `\\bprice list\\b`], ['download', `\\bdownload(?:able)? \\w+\\b`], ['blog', `\\bblog\\b`],
 ];
@@ -99,11 +101,12 @@ const PAGE_TOPICS = ['blog', 'gallery', 'reviews'];
 const STOP = '(?!by\\b|before\\b|with\\b|and\\b|in\\b|on\\b|asap\\b|that\\b|which\\b|to\\b|where\\b|who\\b|please\\b|under\\b|so\\b|but\\b|for\\b|from\\b|at\\b|as\\b|soon\\b|like\\b|website\\b|chahiye\\b|banana\\b|banani\\b|is\\b|or\\b|if\\b|within\\b|without\\b|no\\b|launch\\w*\\b|it\\b|we\\b|i\\b|maybe\\b|urgent\\w*\\b|quickly\\b|jaldi\\b|using\\b)';
 
 const FINDERS = [
-  ['budget', `(?:(?:my |our |the |total |max(?:imum)? )?budget(?: is| of|:)? )?(?:(?:under|up to|upto|max(?:imum)?|within|around|about) )?(?:${MONEY})(?: max(?:imum)?)?|\\bbudget(?: is| of|:)? \\d[\\d,]*|\\bsend (?:me |us )?(?:a|your|the) quote\\b`],
+  ['budget', `(?:(?:my |our |the |total |max(?:imum)? )?budget(?: is| of|:)? )?(?:(?:under|up to|upto|max(?:imum)?|within|around|about) )?(?:${MONEY})(?: max(?:imum)?)?|\\bbudget(?: is| of|:)? \\d[\\d,]*|\\bsend (?:me |us )?(?:a|your|the) quote\\b|\\blet (?:me|us) know the (?:cost|price)\\b|\\bhow much (?:will|does|would|do)\\b[^.!?\\n]*`],
   ['deadline', FIRM_DATE], ['deadline', SOFT_DATE],
   ['done', `\\b(?:(?:it is|it's|we are|we're|job is|call it) )?(?:done|finished|complete|accepted) (?:when|once)\\b[^.!?\\n]*`],
   ['content', `\\b(?:i|we|you|he|she|they|my \\w+|our \\w+)(?:'ll|'ve| will| can| should| have| already have| must)*(?: also)? ?(?:send|provide|give|share|supply|write|take|have|make|prepare)?\\b(?: (?!but\\b)[\\w']+){0,5}? ${MATERIAL}\\b(?:(?:,| and| &)(?: (?:send|provide|give|share|supply|write|take))?(?: the| all| my)? ${MATERIAL})*`],
   ['content', `\\b${MATERIAL}(?: (?:and|aur) ${MATERIAL})? (?:main|mai|hum|aap)\\b[^.!?\\n,]*`],
+  ['content', `\\b${MATERIAL} (?:is|are) (?:already )?ready\\b`],
   ['approval', `[^.!?\\n]*\\b(?:approv\\w+|sign[- ]?off|revisions?|${NUM} rounds?|rounds of)\\b[^.!?\\n]*`],
   ['care', `[^.!?\\n,]*\\b(?:maintenance|maintain|after launch|after it goes live|monthly updates|(?:updates|support) after)\\b[^.!?\\n]*`],
   ['domain', `[^.!?\\n,]*\\b(?:domain|hosting)\\b[^.!?\\n,]*`],
@@ -137,7 +140,10 @@ export function clauseAt(text, pos) {
       if (cut + m[0].length <= pos) a = cut + m[0].length; else if (cut > s.start) { b = cut; break; }
     }
   }
-  return { ...trim(text, a, b), sentence: trim(text, s.start, s.end), words: t.slice(a, b), full: body, next, both: after && trim(text, s.start, after.end) };
+  // The part between commas. In a long run-on message, "login not required" must not refuse everything before it.
+  let from = a, to = b;
+  for (const m of t.slice(a, b).matchAll(/,\s+/g)) { if (a + m.index < pos) from = a + m.index + m[0].length; else { to = a + m.index; break; } }
+  return { ...trim(text, a, b), part: trim(text, from, to), partWords: t.slice(from, to), before: t.slice(a, from), sentence: trim(text, s.start, s.end), words: t.slice(a, b), full: body, next, both: after && trim(text, s.start, after.end) };
 }
 
 const reasons = {
@@ -151,6 +157,9 @@ const reasons = {
 };
 export const why = item => item.clash ? `Clashes with “${item.clash}”` : reasons[item.reason] || '';
 
+// The words joined to a phrase, up to the next "and". "Booking and payments through Razorpay" says how to pay, not how to book.
+const near = (part, q) => part.split(/\s+and\s+/).find(p => p.includes(q)) || part;
+
 // Returns { side: 'in' | 'out' } when the wording is firm, or { reason } when it is not.
 export function meaning(text, span, topic) {
   const c = clauseAt(text, span.start), q = clean(text.slice(span.start, span.end));
@@ -160,13 +169,14 @@ export function meaning(text, span, topic) {
   if (/\?/.test(c.full) && !/^\s*(?:hi|hello|hey)?[^a-z]*(?:please )?(?:can|could|would|will) (?:you|u|someone|anyone)\b/.test(c.full)) return { reason: 'question', whole: c };
   if (CORRECTION.test(c.next)) return { reason: 'correction', whole: c.both };
   if (CORRECTION.test(c.full) && !CORRECTION.test(c.full.slice(0, span.start - c.sentence.start + 1))) return { reason: 'correction', whole: c.sentence };
-  if (REFUSAL.test(c.words)) return { side: 'out', whole: c };
-  if (NEGATIVE.test(c.words) && !/\bno (?:rush|hurry)\b/.test(c.words)) return { reason: 'negative', whole: c };
+  if (REFUSAL.test(c.partWords)) return { side: 'out', whole: c.part };
+  if (NEGATIVE.test(c.partWords.replace(/\bno (?:rush|hurry)\b/, ''))) return { reason: 'negative', whole: c.part };
+  if (/n't\b|\bnot\b/.test(c.before) && !/\bnot (?:needed|required|necessary)\b/.test(c.before)) return { reason: 'negative', whole: c };
   if (isVague(q)) return { reason: 'vague' };
   if (CHOICE.test(q)) return { reason: 'choice' };
   if (topic === 'deadline' && !new RegExp(FIRM_DATE).test(q)) return { reason: 'date' };
   if (topic === 'budget' && /\b(?:around|about)\b/.test(q)) return { reason: 'vague' };
-  if (topic === 'features' && FEATURES.some(([, re, wide]) => wide && new RegExp(re).test(q)) && !METHOD.test(c.words)) return { reason: 'wide' };
+  if (topic === 'features' && FEATURES.some(([, re, wide]) => wide && new RegExp(re).test(q)) && !METHOD.test(near(c.partWords, q))) return { reason: 'wide' };
   return { side: 'in' };
 }
 
@@ -185,7 +195,7 @@ export function findPhrases(text) {
   };
   for (const f of FINDERS) {
     for (const m of t.matchAll(f.re)) {
-      if (f.topic === 'budget' && !/\b(budget|spend|pay you|max|under|up ?to|cost|quote|within)/.test(clauseAt(text, m.index).full)) continue;
+      if (f.topic === 'budget' && !/\b(budget|spend|pay you|can pay|will pay|pay \d|max|under|up ?to|cost|quote|within)/.test(clauseAt(text, m.index).full)) continue;
       if (f.topic === 'deliverable' && found.some(x => x.topic === 'deliverable')) break;
       add(f.topic, f.name, m.index, m.index + m[0].length);
     }
@@ -290,7 +300,7 @@ export const READINGS = {
 };
 
 // ---------- 8. Where things stand ----------
-const settlesText = q => /\b(text|content|copy|wording|everything)\b/i.test(q);
+const settlesText = q => /\b(text|content|copy|wording|writing|articles|everything)\b/i.test(q);
 const isClosed = (text, i) => /\b(only|just|exactly|sirf|no other|nothing else)\b/.test(clauseAt(text, i.start).words);
 
 // state: { text, type, items, answers }   answers[key]: { kind: 'client' | 'builder', text, source, ok }
@@ -348,7 +358,7 @@ export function standing({ text, type, items, answers }) {
 
 const said = i => `You said “${i.quote}”. `;
 function ask({ key, d, items }, names, type) {
-  const i = items[0], name = key.split(':')[1], pair = READINGS[name];
+  const i = items.find(x => !x.firm) || items[0], name = key.split(':')[1], pair = READINGS[name];
   const base = { a: pair ? pair[1] : d.a, b: pair ? pair[2] : d.b };
   // "pick" lists the readings that answer the question by themselves. "A fixed amount" does not: which amount?
   base.pick = pair || ['content', 'done', 'look', 'domain', 'structure', 'care'].includes(d.id) ? [base.a, base.b] : d.id === 'budget' ? [base.b] : [];

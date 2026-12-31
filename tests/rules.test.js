@@ -88,6 +88,17 @@ test('rewording a confirmed line opens its decision again, even after an answer'
   assert.equal(done(), false);
 });
 
+test('a refusal at the end of a run-on message refuses only its own part', () => {
+  const got = R.review('need website for our fest, 5 pages, contact form, login not required', null).map(i => [i.firm, i.quote]);
+  assert.deepEqual(got, [['in', 'website for our fest'], ['in', '5 pages'], ['in', 'contact form'], ['out', 'login not required']]);
+  assert.ok(R.review('I don’t want payment, login, reviews.', null).every(i => i.firm !== 'in'));
+});
+
+test('a method named for one feature does not settle another', () => {
+  const got = Object.fromEntries(R.review('We need online booking, payments through Razorpay and an admin panel.', null).map(i => [i.name, i.firm]));
+  assert.deepEqual(got, { booking: undefined, payment: 'in', dashboard: undefined });
+});
+
 test('private details are found, and masking keeps positions', () => {
   const t = 'Call 98765 43210 or mail a.b@shop.in. Password: cake123. Card 4111 1111 1111 1111. Budget ₹15,000 by 20/01/2027.';
   const p = R.findPrivate(t);
