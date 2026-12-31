@@ -14,7 +14,7 @@ const REPLIES = ['Just message us. Only those three pages, no blog. Friday 15 Ja
 const SOURCES = ['WhatsApp', 'email', 'phone', 'meeting'];
 
 const fresh = () => ({ step: 'start', text: '', hidden: [], type: '', items: [], answers: {}, notes: {}, ticks: {}, view: 'review', all: false, reply: '', matches: null, error: '', errors: {}, drafts: {}, pick: {}, notice: '', busy: false });
-let S = fresh(), aiReady = null, timer;
+let S = fresh(), aiReady = null, timer, clock = 1;
 fetch('/api/review').then(r => r.json()).then(d => { aiReady = !!d.ai; }).catch(() => { aiReady = false; }).then(() => { if (S.step === 'preview') draw(); });
 
 function say(t) { clearTimeout(timer); $('#live').textContent = t; timer = setTimeout(() => { $('#live').textContent = ''; }, 3500); }
@@ -25,7 +25,7 @@ function draw(focus) {
   const id = document.activeElement?.id;
   $('#restart').hidden = S.step === 'start';
   app.innerHTML = { start: startPage, preview: previewPage, work: workPage }[S.step]();
-  const target = focus ? $(focus) : id && document.getElementById(id);
+  const target = focus ? $(focus) : id ? document.getElementById(id) : null;
   target?.focus({ preventScroll: !focus });
   if (focus) window.scrollTo(0, 0);
 }
@@ -108,12 +108,14 @@ function questionsView(st) {
   const shown = S.all ? st.questions : st.questions.slice(0, 5), card = (q, n) => {
     const a = S.answers[q.key], open = d => R.TEMPLATES[S.type].find(x => x.id === d)?.title.toLowerCase();
     const affects = q.d.changes.filter(c => st.decisions.some(d => d.id === c && !d.done));
+    const clean = q.items.filter(i => i.firm);
     if (a?.kind === 'builder') return `<div class="question"><h3>${n}. ${esc(q.d.title)}: the client left this to you</h3><p class="small grey">“You decide” is permission, not a decision. Write your choice, then get the client’s OK.</p>
       <div class="row"><input type="text" id="c-${q.key}" data-draft="${q.key}" aria-label="Your choice" value="${esc(S.drafts[q.key] ?? a.text)}" placeholder="For example: no care after launch"><button data-do="choice" data-k="${q.key}">${a.text ? 'Change my choice' : 'Save my choice'}</button>
       ${a.text ? `<button class="main" data-do="agreed" data-k="${q.key}">The client said OK</button>` : ''}<button class="plain" data-do="clear" data-k="${q.key}">Undo</button></div>${a.text ? '<p class="small"><b class="tag lu">Waiting for the client’s OK</b></p>' : ''}${err(q.key)}</div>`;
     return `<div class="question"><h3>${n}. ${esc(q.q)}</h3>
       <p class="small grey">${q.d.title}${S.type === 'website' ? `. Score ${q.score}: ${q.d.split} for how far apart the results are${affects.length ? `, plus ${Math.min(3, affects.length)} because it can change ${affects.map(open).join(', ')}` : ''}` : ''}</p>
-      ${q.a && !['deadline'].includes(q.d.id) ? `<div class="row"><span class="small">Possible readings:</span><button class="sm opt" data-do="option" data-k="${q.key}" data-v="${esc(q.a)}">${esc(q.a)}</button><button class="sm opt" data-do="option" data-k="${q.key}" data-v="${esc(q.b)}">${esc(q.b)}</button></div>` : ''}
+      ${clean.length ? `<div class="row"><span class="small">The message already says this. Did the client clearly mean it?</span>${clean.map(i => `<button class="sm" data-do="confirm" data-k="${i.id}">Confirm “${esc(i.quote)}”</button>`).join('')}</div>` : ''}
+      ${q.a ? `<div class="row"><span class="small">Possible readings:</span>${[q.a, q.b].map(v => q.pick.includes(v) ? `<button class="sm opt" data-do="option" data-k="${q.key}" data-v="${esc(v)}">${esc(v)}</button>` : `<span class="small grey">${esc(v)}${v === q.a && !q.pick.length ? ', or' : ''}</span>`).join('')}</div>` : ''}
       <div class="row"><input type="text" id="a-${q.key}" data-draft="${q.key}" aria-label="What the client said" value="${esc(S.drafts[q.key])}" placeholder="Neither? Write what the client said"><button data-do="answer" data-k="${q.key}">Save answer</button><button class="plain" data-do="decide" data-k="${q.key}">Client said “you decide”</button></div>${err(q.key)}</div>`;
   };
   const done = Object.entries(S.answers).filter(([, a]) => a.kind === 'client' || a.ok);
@@ -209,8 +211,12 @@ function briefView(st) {
 
 function checklist(st) {
   const sure = S.items.filter(i => i.label === 'confirmed' && i.side === 'in' && ['page_list', 'features', 'content', 'deliverable'].includes(i.topic))
-    .flatMap(i => i.topic === 'page_list' && st.names.length ? (/\d|only|three|two|four|five|six/i.test(i.quote) ? [] : R.splitList(i.quote).map(n => n + ' page')) : [i.quote]);
-  for (const [k, a] of Object.entries(S.answers)) if (/^(features|content|page_list|deliverables)/.test(k) && (a.kind === 'client' || a.ok) && !/^(no\b|none|client chose: no\b)/i.test(a.text)) sure.push(a.text);
+    .flatMap(i => i.topic === 'page_list' && st.names.length ? (/\d|only|three|two|four|five|six/i.test(i.quote) ? [] : R.splitList(i.quote).map(n => n[0].toUpperCase() + n.slice(1) + ' page')) : [i.quote]);
+  for (const [k, a] of Object.entries(S.answers)) if (/^(features|content|page_list|deliverables)/.test(k) && (a.kind === 'client' || a.ok) && !/^(no\b|none|client chose: no\b)/i.test(a.text)) {
+    if (k === 'page_list' && st.names.length) continue;            // the named pages are already listed
+    const about = k.startsWith('features:') && S.items.find(i => i.label !== 'confirmed' && (i.name === k.split(':')[1] || i.id === k.split(':')[1]));
+    sure.push((about ? about.quote + ': ' : '') + a.text);
+  }
   return { sure: [...new Set(sure)], wait: st.questions.map(q => q.items[0] && q.d.id === 'features' ? `${q.d.title}: ${q.items[0].quote}` : q.d.partial ? '' : missingName(st.decisions.find(d => d.id === q.d.id))) .filter(Boolean) };
 }
 
@@ -242,7 +248,7 @@ function begin(ai, notice, sent) {
 const item = k => S.items.find(i => i.id === k);
 const decision = k => k.split(':')[0];
 function save(k, text, kind = 'client') {
-  S.answers[k] = { kind, text, source: S.source, ok: false }; delete S.drafts[k]; delete S.errors[k];
+  S.answers[k] = { kind, text, source: S.source, ok: false, at: ++clock }; delete S.drafts[k]; delete S.errors[k];
 }
 const progress = before => { const st = now(); say(st.ready ? 'Ready: every decision is settled' : st.core && !before.core ? 'Core settled' : 'Saved'); };
 
@@ -273,8 +279,8 @@ const actions = {
   },
   view(e) { S.view = e.k; draw('#h'); },
   show(e) { document.querySelectorAll('mark.hot').forEach(m => m.classList.remove('hot')); const m = $('#m-' + e.k); m.classList.add('hot'); m.scrollIntoView({ block: 'nearest' }); },
-  confirm(e) { const i = item(e.k); Object.assign(i, { label: 'confirmed', side: i.firm, edited: undefined }); draw(); say('Confirmed'); },
-  lower(e) { const i = item(e.k); Object.assign(i, { label: 'unclear', firm: i.side, side: undefined, reason: 'lowered' }); draw(); say('Marked as unclear'); },
+  confirm(e) { const i = item(e.k); Object.assign(i, { label: 'confirmed', side: i.firm, edited: undefined, at: 0 }); draw(); say('Confirmed'); },
+  lower(e) { const i = item(e.k); Object.assign(i, { label: 'unclear', firm: i.side, side: undefined, reason: 'lowered', at: ++clock }); draw(); say('Marked as unclear'); },
   pick() {
     const text = $('#pick').value, topic = $('#picktopic').value; S.pick = { text, topic }; S.errors.pick = '';
     const at = R.locate(S.text, text);
@@ -290,7 +296,7 @@ const actions = {
   copyq() { const st = now(), l = S.all ? st.questions : st.questions.slice(0, 5); copy(`Hi! Before I start, could you help me with ${l.length === 1 ? 'one question' : `these ${l.length} questions`}?\n\n${l.map((q, i) => `${i + 1}. ${S.answers[q.key]?.text ? `You left “${q.d.title.toLowerCase()}” to me. I suggest: ${S.answers[q.key].text}. Is that OK?` : q.q}`).join('\n')}\n\nIf none of these fits, tell me in your own words.`, 'Questions copied'); },
   option(e) { const before = now(); save(e.k, 'Client chose: ' + e.v); draw('#h'); progress(before); },
   answer(e) {
-    const text = $('#a-' + CSS.escape(e.k)).value.trim(), problem = R.checkAnswer(decision(e.k), text), before = now();
+    const text = $('#a-' + CSS.escape(e.k)).value.trim(), problem = R.checkAnswer(decision(e.k), text, now().names), before = now();
     S.drafts[e.k] = text;
     if (problem) { S.errors[e.k] = problem; return draw('#a-' + CSS.escape(e.k)); }
     if (R.isDelegated(text)) save(e.k, '', 'builder'); else save(e.k, text);
@@ -303,7 +309,7 @@ const actions = {
   samplereply() { S.reply = REPLIES[now().core ? 1 : 0]; S.matches = null; S.errors.reply = ''; draw(); },
   match() {
     S.reply = $('#reply').value; S.errors.reply = S.reply.trim() ? '' : 'Paste the client’s reply first.';
-    S.matches = S.reply.trim() ? R.readReply(S.reply, now().questions).map(m => ({ ...m, problem: m.key ? R.checkAnswer(decision(m.key), m.quote) : 'Not matched. Choose a question, or leave it out.' })) : null; draw();
+    S.matches = S.reply.trim() ? R.readReply(S.reply, now().questions).map(m => ({ ...m, problem: m.key ? R.checkAnswer(decision(m.key), m.quote, now().names) : 'Not matched. Choose a question, or leave it out.' })) : null; draw();
   },
   savematches() {
     const before = now(), by = {}; let saved = 0;
@@ -313,7 +319,7 @@ const actions = {
     S.matches = left.length ? left : null; S.reply = left.map(m => m.quote).join('. '); S.errors.reply = saved ? '' : 'None of these can be saved yet. See the notes beside each one.';
     draw('#h'); if (saved) progress(before);
   },
-  restore(e) { const i = item(e.k); Object.assign(i, { label: 'confirmed', side: i.firm, edited: undefined }); draw(); say('The client’s words are back'); },
+  restore(e) { const i = item(e.k); Object.assign(i, { label: 'confirmed', side: i.firm, edited: undefined, at: 0 }); draw(); say('The client’s words are back'); },
   addnote(e) { (S.notes[e.k] ||= []).push(''); draw(`#e-${e.k}${S.notes[e.k].length - 1}`); },
   dropnote(e) { S.notes[e.k].splice(+e.n, 1); draw(); },
   copyb() { copy(briefText(now()), 'Brief copied'); },
@@ -332,13 +338,13 @@ document.addEventListener('change', e => {
   const t = e.target, d = t.dataset;
   if (d.change === 'type') { S.type = t.value; S.answers = {}; S.errors = {}; if (S.view === 'sites') S.view = 'review'; draw(); }
   if (d.change === 'source') S.source = t.value;
-  if (d.change === 'match') { const m = S.matches[+d.i]; m.key = t.value; m.problem = m.key ? R.checkAnswer(decision(m.key), m.quote) : 'Not used.'; draw(); }
+  if (d.change === 'match') { const m = S.matches[+d.i]; m.key = t.value; m.problem = m.key ? R.checkAnswer(decision(m.key), m.quote, now().names) : 'Not used.'; draw(); }
   if (d.tick) S.ticks[d.tick] = t.checked;
   if (d.edit) {
     const i = item(d.edit);
     if (R.sameWords(t.value, i.quote)) { if (i.edited !== undefined) actions.restore({ k: i.id }); }
     else if (i.edited !== undefined) i.edited = t.value;
-    else { Object.assign(i, { edited: t.value, label: 'unclear', firm: i.side, side: undefined, reason: 'edited' }); draw(); say('Changed to a builder’s note'); }
+    else { Object.assign(i, { edited: t.value, label: 'unclear', firm: i.side, side: undefined, reason: 'edited', at: ++clock }); draw(); say('Changed to a builder’s note'); }
   } else if (d.note) S.notes[d.note][+d.n] = t.value;
 });
 document.addEventListener('keydown', e => {

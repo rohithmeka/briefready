@@ -303,7 +303,7 @@ export function standing({ text, type, items, answers }) {
   const keyOf = i => home(i) === 'features' && type === 'website' ? 'features:' + (i.name || i.id) : home(i);
   const firm = i => i.label === 'confirmed';
   const settled = a => a && (a.kind === 'client' || a.ok);
-  const names = items.filter(i => firm(i) && i.side === 'in' && isNames(i)).flatMap(i => splitList(i.quote));
+  const names = items.filter(i => (i.side || i.firm) === 'in' && i.edited === undefined && isNames(i)).flatMap(i => splitList(i.quote));
 
   const questions = [];
   const decisions = list.map(d => {
@@ -322,7 +322,9 @@ export function standing({ text, type, items, answers }) {
         deliverables: () => false,
       }[d.id] || (() => sure.length > 0);
       partial = sure.length > 0 && !enough();
-      done = settled(answers[d.id]) || (enough() && !open.length);
+      // A line that was reworded or lowered after the answer opens the decision again.
+      const reopened = mine.some(i => i.at > (answers[d.id]?.at || 0));
+      done = (settled(answers[d.id]) && !reopened) || (enough() && !open.length);
       if (!done) questions.push({ key: d.id, d, items: open });
     }
     const a = answers[d.id];
@@ -348,23 +350,25 @@ const said = i => `You said “${i.quote}”. `;
 function ask({ key, d, items }, names, type) {
   const i = items[0], name = key.split(':')[1], pair = READINGS[name];
   const base = { a: pair ? pair[1] : d.a, b: pair ? pair[2] : d.b };
+  // "pick" lists the readings that answer the question by themselves. "A fixed amount" does not: which amount?
+  base.pick = pair || ['content', 'done', 'look', 'domain', 'structure', 'care'].includes(d.id) ? [base.a, base.b] : d.id === 'budget' ? [base.b] : [];
   if (d.id === 'page_list' && names.length) {
     const extra = items.filter(x => x.reason !== 'clash').map(x => x.name).filter(Boolean);
-    return { ...base, a: 'Only those pages', b: 'More pages', q: `Are ${names.join(', ').replace(/, ([^,]*)$/, ' and $1')} the only pages in this job, or should it include others${extra.length ? ', such as the ' + extra.join(' or ') : ''}?` };
+    return { ...base, a: 'Only those pages', b: 'More pages', pick: ['Only those pages'], q: `Are ${names.join(', ').replace(/, ([^,]*)$/, ' and $1')} the only pages in this job, or should it include others${extra.length ? ', such as the ' + extra.join(' or ') : ''}?` };
   }
   if (!i) return { ...base, q: d.ask };
-  if (i.clash) return { ...base, a: i.quote, b: i.clash, q: `You said “${i.quote}” and also “${i.clash}”. Which one is right?` };
-  if (i.reason === 'earlier') return { ...base, a: '', b: '', q: said(i) + 'Can you send me that detail again?' };
+  if (i.clash) return { ...base, a: i.quote, b: i.clash, pick: [i.quote, i.clash], q: `You said “${i.quote}” and also “${i.clash}”. Which one is right?` };
+  if (i.reason === 'earlier') return { a: '', b: '', pick: [], q: said(i) + 'Can you send me that detail again?' };
   if (pair && ['wide', 'single', 'missed', 'ai', 'lowered', 'edited'].includes(i.reason)) return { ...base, q: pair[0] };
   if (d.id === 'look' || i.topic === 'look') return { ...base, q: said(i) + (type === 'website' ? 'Can you show me a website you like, or should I follow your logo?' : 'Can you show me an example you like?') };
-  if (d.id === 'features' || i.topic === 'features') return { a: 'Yes, include it', b: 'No, leave it out', q: said(i) + (i.reason === 'condition' ? 'What should I plan for in this job?' : 'Is that part of this job, or not?') };
+  if (d.id === 'features' || i.topic === 'features') return { a: 'Yes, include it', b: 'No, leave it out', pick: ['Yes, include it', 'No, leave it out'], q: said(i) + (i.reason === 'condition' ? 'What should I plan for in this job?' : 'Is that part of this job, or not?') };
   if (d.id === 'structure') return { ...base, q: d.ask };
   return { ...base, q: said(i) + d.ask };
 }
 
 // ---------- 9. Client answers go through the same checks ----------
 export const isDelegated = t => DELEGATED.test(clean(t));
-export function checkAnswer(id, answer) {
+export function checkAnswer(id, answer, names = []) {
   const t = clean(answer).trim();
   if (t.length < 2) return 'Write what the client said.';
   if (DELEGATED.test(t)) return '';
@@ -374,6 +378,8 @@ export function checkAnswer(id, answer) {
   if (EARLIER.test(t)) return 'That points to an earlier chat. Write down what was agreed.';
   if (/^(?:yes|yeah|ok|okay|sure|haan|fine)[.!]?$/.test(t)) return 'Yes to which one? Write what the client chose.';
   if (/^no[.!]?$/.test(t) && id !== 'care') return 'No to which one? Write what the client chose.';
+  if (id === 'page_list' && !names.length && !new RegExp(`\\b${PAGE}\\b|,`).test(t)) return 'No page has been named yet. Write the names of the pages.';
+  if (id === 'page_list' && /^(?:more|extra|other|some) pages?/.test(t)) return 'Which pages? Write their names.';
   if (id === 'budget' && !/\d|quote/.test(t)) return 'There is no amount in that answer. Write the amount, or that the client wants a quote.';
   if (id === 'look' && isVague(t) && !/logo|colou?r|like|\.(?:com|in)/.test(t)) return 'That can still mean many styles. Ask for an example or the logo colours.';
   if (id === 'done' && /\b(?:good|nice|happy|satisfied|perfect)\b/.test(t)) return 'You could not both check that. Ask what must be working.';

@@ -70,6 +70,24 @@ test('answers: firm ones pass, soft ones are sent back', () => {
   for (const [id, a] of [['deadline', 'soon'], ['deadline', 'maybe 15 January'], ['features', 'maybe'], ['features', 'yes'], ['budget', 'reasonable'], ['look', 'modern'], ['done', 'when it looks good'], ['features', ' '], ['page_list', 'as discussed']]) assert.notEqual(R.checkAnswer(id, a), '', a);
 });
 
+test('an answer must settle something: no Ready from empty choices', () => {
+  assert.notEqual(R.checkAnswer('page_list', 'only the pages named', []), '');
+  assert.equal(R.checkAnswer('page_list', 'only those three pages', ['Home', 'Menu', 'Contact']), '');
+  assert.equal(R.checkAnswer('page_list', 'Home, about and contact', []), '');
+  const s = R.standing({ text: 'Build a website', type: 'website', items: R.review('Build a website', null), answers: {} });
+  assert.deepEqual(s.questions.find(q => q.key === 'page_list').pick, []);
+  assert.deepEqual(s.questions.find(q => q.key === 'budget').pick, ['A quote after the scope is agreed']);
+});
+
+test('rewording a confirmed line opens its decision again, even after an answer', () => {
+  const items = R.review(BAKERY, bakeryAI), names = items.find(i => i.topic === 'page_list');
+  const answers = { page_list: { kind: 'client', text: 'Only those three pages', at: 1 } };
+  const done = () => R.standing({ text: BAKERY, type: 'website', items, answers }).decisions.find(d => d.id === 'page_list').done;
+  assert.equal(done(), true);
+  Object.assign(names, { edited: 'Home and shop', label: 'unclear', side: undefined, firm: 'in', reason: 'edited', at: 2 });
+  assert.equal(done(), false);
+});
+
 test('private details are found, and masking keeps positions', () => {
   const t = 'Call 98765 43210 or mail a.b@shop.in. Password: cake123. Card 4111 1111 1111 1111. Budget ₹15,000 by 20/01/2027.';
   const p = R.findPrivate(t);

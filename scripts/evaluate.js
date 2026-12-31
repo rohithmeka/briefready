@@ -1,11 +1,12 @@
-// Runs the labelled messages and counts results. Usage: npm run evaluate [tune|unseen|all]
+// Runs the labelled messages and counts results. Usage: npm run evaluate [tune|unseen|mixed|all]
 import { writeFile } from 'node:fs/promises';
 import { review, standing, locate } from '../public/rules.js';
 import { messages } from '../tests/messages.js';
+import { mixed } from '../tests/mixed.js';
 import { markPhrases, callGemini } from '../api/review.js';
 
 const set = process.argv[2] || 'tune';
-const chosen = set === 'all' ? messages : set === 'unseen' ? messages.slice(20) : messages.slice(0, 20);
+const chosen = set === 'mixed' ? mixed : set === 'all' ? messages : set === 'unseen' ? messages.slice(20) : messages.slice(0, 20);
 const useAI = !!process.env.GEMINI_API_KEY;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const overlap = (a, b) => a && b && a.start < b.end && b.start < a.end;
@@ -13,7 +14,7 @@ const overlap = (a, b) => a && b && a.start < b.end && b.start < a.end;
 function score(run) {
   const t = { invented: 0, trapsConfirmed: 0, traps: 0, firmRight: 0, firm: 0, found: 0, stated: 0, openFound: 0, open: 0, worstRepeat: 0 }, failures = [];
   for (const { m, items } of run) {
-    const sure = items.filter(i => i.label === 'confirmed'), n = messages.indexOf(m) + 1, miss = s => failures.push(`#${n} ${s}`);
+    const sure = items.filter(i => i.label === 'confirmed'), n = chosen.indexOf(m) + 1 + (set === 'unseen' ? 20 : 0), miss = s => failures.push(`#${n} ${s}`);
     for (const i of sure) if (!locate(m.text, i.quote)) { t.invented++; miss('no source: ' + i.quote); }
     for (const q of m.open) {
       const at = locate(m.text, q); t.traps++; t.stated++;
@@ -64,7 +65,7 @@ if (useAI) {
       for (const line of data.confirmed) if (!locate(m.text, line)) plain.invented++;
       for (const q of m.open) if (data.confirmed.some(l => l.toLowerCase().includes(q.toLowerCase()))) plain.trapsConfirmed++;
       await wait(4500);
-    } catch (e) { broken.push(`#${messages.indexOf(m) + 1} ${e.message}`); }
+    } catch (e) { broken.push(`#${chosen.indexOf(m) + 1 + (set === 'unseen' ? 20 : 0)} ${e.message}`); }
   }
   if (full.length) {
     const f = score(full);
