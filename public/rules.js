@@ -147,7 +147,7 @@ const reasons = {
   correction: 'The next sentence may correct this', vague: 'Can mean different things to different people',
   choice: 'Names a choice, not a decision', wide: 'There is more than one normal way to build this',
   date: 'No exact date', clash: 'Clashes with another phrase', ai: 'The AI was not sure the client firmly wants this',
-  single: 'Passed the word check. Needs a second yes', missed: 'The AI did not mark this. Needs a second yes', lowered: 'You marked this as not firm',
+  single: 'Passed the word check. Needs a second yes', missed: 'The AI did not mark this. Needs a second yes', lowered: 'You marked this as not firm', edited: 'You reworded this in the brief, so it is a builder’s note now',
 };
 export const why = item => item.clash ? `Clashes with “${item.clash}”` : reasons[item.reason] || '';
 
@@ -208,14 +208,15 @@ export function findPhrases(text) {
 
 // ---------- 6. The review: two checks, then clashes ----------
 // ai: null for a basic review, or [{ quote, topic, stance, conflicts_with }] from the server.
-export function review(text, ai) {
+// sent: the masked text the AI saw. It has the same length, so positions match the original.
+export function review(text, ai, sent = text) {
   const words = findPhrases(text);
   let items = [];
   if (!ai) {
     items = words.map(w => w.side === 'in' || w.side === 'out' ? { ...w, label: 'unclear', reason: 'single', firm: w.side } : { ...w, label: 'unclear' });
   } else {
     for (const a of ai) {
-      let span = locate(text, a.quote);
+      let span = locate(sent, a.quote);
       if (!span) continue;                                       // 1. evidence check
       const m = meaning(text, span, a.topic);                    // 2 and 3. AI stance and word check
       if (m.whole && span.end <= m.whole.end && (m.reason || m.side === 'out')) span = { start: m.whole.start, end: m.whole.end };
@@ -224,7 +225,7 @@ export function review(text, ai) {
       const item = { ...span, topic: a.topic, name: a.topic === 'features' ? featureName(a.quote) : undefined };
       if (want && want === m.side) Object.assign(item, { label: 'confirmed', side: want });
       else Object.assign(item, { label: 'unclear', reason: m.reason || 'ai' });
-      const other = (a.conflicts_with || []).find(q => { const o = locate(text, q); return o && !overlaps(o, span); });
+      const other = (a.conflicts_with || []).find(q => { const o = locate(sent, q); return o && !overlaps(o, span); });
       if (other) Object.assign(item, { label: 'unclear', side: undefined, reason: 'clash', clash: other });
       items.push(item);
     }
@@ -354,7 +355,7 @@ function ask({ key, d, items }, names, type) {
   if (!i) return { ...base, q: d.ask };
   if (i.clash) return { ...base, a: i.quote, b: i.clash, q: `You said “${i.quote}” and also “${i.clash}”. Which one is right?` };
   if (i.reason === 'earlier') return { ...base, a: '', b: '', q: said(i) + 'Can you send me that detail again?' };
-  if (pair && ['wide', 'single', 'missed', 'ai', 'lowered'].includes(i.reason)) return { ...base, q: pair[0] };
+  if (pair && ['wide', 'single', 'missed', 'ai', 'lowered', 'edited'].includes(i.reason)) return { ...base, q: pair[0] };
   if (d.id === 'look' || i.topic === 'look') return { ...base, q: said(i) + (type === 'website' ? 'Can you show me a website you like, or should I follow your logo?' : 'Can you show me an example you like?') };
   if (d.id === 'features' || i.topic === 'features') return { a: 'Yes, include it', b: 'No, leave it out', q: said(i) + (i.reason === 'condition' ? 'What should I plan for in this job?' : 'Is that part of this job, or not?') };
   if (d.id === 'structure') return { ...base, q: d.ask };

@@ -1,0 +1,353 @@
+// BriefReady page. State lives in one object; every action changes it and draws the page again.
+import * as R from './rules.js';
+
+const MAX = 4000;
+const $ = s => document.querySelector(s), app = $('#app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+const SAMPLES = {
+  bakery: ['Bakery website', 'Hi! We need a modern website for our bakery, ASAP. Home, menu and contact pages. People should be able to order cakes. Maybe a blog later. I’ll send the photos.'],
+  short: ['One vague line', 'Build a modern website quickly'],
+  logo: ['Gym logo', 'Need a logo for my gym by 20 January. Black and gold. Something bold.'],
+};
+const REPLIES = ['Just message us. Only those three pages, no blog. Friday 15 January. Done when it is live and orders reach my phone. I’ll write the text.', 'Separate pages. Budget ₹15,000. Use our logo’s colours. You set up the domain. I approve, two rounds. Care after launch: you decide.'];
+const SOURCES = ['WhatsApp', 'email', 'phone', 'meeting'];
+
+const fresh = () => ({ step: 'start', text: '', hidden: [], type: '', items: [], answers: {}, notes: {}, ticks: {}, view: 'review', all: false, reply: '', matches: null, error: '', errors: {}, drafts: {}, pick: {}, notice: '', busy: false });
+let S = fresh(), aiReady = null, timer;
+fetch('/api/review').then(r => r.json()).then(d => { aiReady = !!d.ai; }).catch(() => { aiReady = false; }).then(() => { if (S.step === 'preview') draw(); });
+
+function say(t) { clearTimeout(timer); $('#live').textContent = t; timer = setTimeout(() => { $('#live').textContent = ''; }, 3500); }
+const now = () => R.standing(S);
+
+// ---------- Pages ----------
+function draw(focus) {
+  const id = document.activeElement?.id;
+  $('#restart').hidden = S.step === 'start';
+  app.innerHTML = { start: startPage, preview: previewPage, work: workPage }[S.step]();
+  const target = focus ? $(focus) : id && document.getElementById(id);
+  target?.focus({ preventScroll: !focus });
+  if (focus) window.scrollTo(0, 0);
+}
+
+const startPage = () => `<div class="start">
+  <h1>Find what your client never told you, before you quote.</h1>
+  <p class="lead">Paste the request exactly as it arrived. You get a brief that only repeats what the client said, and the questions to ask next.</p>
+  <div class="stack">
+    <label for="text"><b>The client’s message</b></label>
+    <textarea id="text" maxlength="${MAX}" placeholder="Paste the chat message or email here" aria-describedby="count">${esc(S.text)}</textarea>
+    <p id="count" class="grey small">${S.text.length} of ${MAX} characters</p>
+    ${S.error ? `<p class="error" role="alert">${esc(S.error)}</p>` : ''}
+    <div class="row"><button class="main" data-do="preview">Continue</button>${S.junk ? '<button data-do="anyway">Review it anyway</button>' : ''}</div>
+    <div class="row"><span>No message to hand? Try one:</span>${Object.entries(SAMPLES).map(([k, [n]]) => `<button class="sm" data-do="sample" data-k="${k}">${n}</button>`).join('')}</div>
+  </div>
+  <div class="box"><h2>What happens next</h2><ol class="steps"><li>You see exactly what would be sent to the AI, and can hide any word.</li><li>Each point is labelled Confirmed, Unclear or Missing, with the client’s words beside it.</li><li>You copy up to five questions and send them to the client.</li><li>You add the answers until the brief is ready.</li></ol></div>
+</div>`;
+
+const privates = () => R.findPrivate(S.text);
+const masked = () => R.mask(S.text, [...privates(), ...S.hidden]);
+
+function previewPage() {
+  const found = privates(), bad = found.filter(R.mustRemove), all = [...found, ...S.hidden];
+  const words = [...S.text.matchAll(/\s+|\S+/g)].map(m => /\s/.test(m[0]) ? esc(m[0]) : `<span data-do="hide" data-a="${m.index}" data-b="${m.index + m[0].length}" class="${all.some(h => h.start < m.index + m[0].length && h.end > m.index) ? 'hid' : ''}">${esc(m[0])}</span>`).join('');
+  return `<div class="stack"><h2 id="h" tabindex="-1">Check what leaves this page</h2>
+  <p>Black blocks are hidden from the AI. Phone numbers, emails and links are hidden for you. Click any other word to hide it, such as a name, address or price. Automatic hiding can miss things, so please read it once.</p>
+  <div class="words">${words}</div>
+  <div class="row"><label for="hideword">Hide a word or phrase:</label><input type="text" id="hideword" style="width:240px"><button class="sm" data-do="hideword">Hide</button>${S.hidden.length ? '<button class="plain" data-do="unhide">Show the words I hid</button>' : ''}</div>
+  ${S.error ? `<p class="error" role="alert">${esc(S.error)}</p>` : ''}
+  ${bad.length ? `<div class="error" role="alert"><p><b>This looks like a password, key or card number.</b> It must be removed before the message can be reviewed.</p><button class="sm" data-do="remove">Remove it from the message</button></div>` : ''}
+  <div class="row"><button class="main" data-do="ai" ${bad.length || S.busy || !aiReady ? 'disabled' : ''}>${S.busy ? 'Reading the message…' : 'Review with AI'}</button>
+  <button data-do="basic" ${bad.length || S.busy ? 'disabled' : ''}>Basic review, send nothing</button><button class="plain" data-do="back">Edit the message</button></div>
+  <p class="grey small">${aiReady === false ? 'AI review is not available on this site right now. The basic review works fully in your browser. ' : ''}“Review with AI” sends the text above to Google’s Gemini. On its free tier, Google may use the text to improve its products and people may read it, so use sample or non-confidential text.</p></div>`;
+}
+
+function workPage() {
+  const st = now(), web = S.type === 'website';
+  const tabs = [['review', 'Review'], ['questions', `Questions (${st.questions.length})`], ...(web ? [['sites', 'Two builders']] : []), ['brief', 'Brief and checklist']];
+  const state = st.ready ? 'Ready to build' : st.core ? (web ? 'Core settled' : 'General points settled') : 'Not ready yet';
+  const cells = [...st.decisions].sort((a, b) => b.core - a.core).map((d, i, l) => `<i class="${d.core ? 'core' : ''} ${d.done ? 'on' : ''} ${i && l[i - 1].core && !d.core ? 'gap' : ''}" title="${esc(d.title)}: ${d.done ? 'settled' : 'open'}"></i>`).join('');
+  return `<div class="state ${st.ready ? 'ready' : ''}"><strong>${state}</strong>
+    <span class="cells" role="img" aria-label="${st.settled} of ${st.decisions.length} decisions settled">${cells}</span><span>${st.settled} of ${st.decisions.length} decisions settled</span>
+    <span>${st.counts.confirmed} confirmed</span><span>${st.counts.unclear} unclear</span><span>${st.counts.missing} missing</span></div>
+  ${S.notice ? `<p class="note" style="margin-top:14px">${esc(S.notice)}</p>` : ''}
+  <div class="work"><section class="msg box" aria-label="Original message"><h3>Original message</h3><blockquote id="message">${highlight(st)}</blockquote>
+    <p class="small"><q class="c">Solid line</q> confirmed. <q class="u">Wavy line</q> unclear.</p>
+    <label class="small" style="display:block;margin-top:12px">Project type <select id="type" data-change="type"><option value="website" ${web ? 'selected' : ''}>Website</option><option value="other" ${web ? '' : 'selected'}>Something else</option></select></label>
+    ${web ? '' : '<p class="small grey" style="margin-top:8px">Projects other than websites get a basic review: labels, quotes and five general questions. There are no drawings and no Ready mark.</p>'}</section>
+  <div><nav class="tabs" aria-label="Parts of the review">${tabs.map(([k, n]) => `<button id="tab-${k}" data-do="view" data-k="${k}" ${S.view === k ? 'aria-current="page"' : ''}>${n}</button>`).join('')}</nav>
+  <div class="stack">${{ review: reviewView, questions: questionsView, sites: sitesView, brief: briefView }[S.view](st)}</div></div></div>`;
+}
+
+function highlight(st) {
+  let out = '', at = 0;
+  for (const i of S.items) { out += esc(S.text.slice(at, i.start)) + `<mark id="m-${i.id}" class="${i.label === 'confirmed' ? 'c' : 'u'}">${esc(i.quote)}</mark>`; at = i.end; }
+  return out + esc(S.text.slice(at));
+}
+
+const title = t => R.TEMPLATES[S.type].find(d => d.id === t)?.title || { deliverable: 'What is being made', other: 'Other point', ...Object.fromEntries(R.TEMPLATES.website.map(d => [d.id, d.title])) }[t] || t;
+const tag = i => i.label === 'confirmed' ? '<b class="tag lc">Confirmed</b>' : '<b class="tag lu">Unclear</b>';
+const side = i => i.side === 'out' ? 'Not included' : 'Included';
+
+function reviewView(st) {
+  const row = i => `<div class="item"><span>${tag(i)}</span><div><button class="quote" data-do="show" data-k="${i.id}" aria-label="Show in message: ${esc(i.quote)}"><q class="${i.label === 'confirmed' ? 'c' : 'u'}">${esc(i.quote)}</q></button>
+    <p class="small grey">${i.label === 'confirmed' ? side(i) + '. ' : ''}${title(i.topic)}${i.label === 'confirmed' ? '' : '. ' + esc(st.isAnswered(i) ? 'Answered by the client' : R.why(i))}</p></div>
+    <span>${i.label === 'confirmed' ? `<button class="sm" id="b-${i.id}" data-do="lower" data-k="${i.id}">Not firm</button>` : i.firm && !st.isAnswered(i) ? `<button class="sm" id="b-${i.id}" data-do="confirm" data-k="${i.id}">Confirm ${i.firm === 'out' ? 'as not included' : ''}</button>` : ''}</span></div>`;
+  const sure = S.items.filter(i => i.label === 'confirmed'), not = S.items.filter(i => i.label !== 'confirmed');
+  const waiting = not.filter(i => i.firm && !st.isAnswered(i)).length;
+  return `<h2 id="h" tabindex="-1">What the message settles</h2>
+  ${waiting ? `<p>${waiting} ${waiting === 1 ? 'phrase has' : 'phrases have'} passed the word check but ${waiting === 1 ? 'needs' : 'need'} a second yes. If the client clearly meant it, press Confirm.</p>` : ''}
+  <div class="cols"><div>${[...sure, ...not].map(row).join('') || '<p>No clear phrases were found. Use the questions to start the conversation.</p>'}</div>
+  <div><h3>Never mentioned</h3>${st.decisions.filter(d => d.missing).map(d => `<div class="item" style="grid-template-columns:86px 1fr"><b class="tag lm">Missing</b><div><b>${missingName(d)}</b></div></div>`).join('') || '<p class="grey">Nothing is missing.</p>'}</div></div>
+  <div class="box stack"><h3>Did it miss something?</h3><p class="small">Select words in the original message, or type them exactly as the client wrote them.</p>
+  <div class="row"><input type="text" id="pick" aria-label="The client’s exact words" value="${esc(S.pick.text)}" style="flex:1 1 240px;width:auto"><select id="picktopic" aria-label="What it is about">${R.TEMPLATES[S.type].map(d => `<option value="${d.id}" ${S.pick.topic === d.id ? 'selected' : ''}>${d.title}</option>`).join('')}</select><button data-do="pick">Check these words</button></div>
+  ${S.errors.pick ? `<p class="error" role="alert">${esc(S.errors.pick)}</p>` : ''}</div>`;
+}
+const missingName = d => d.partial && d.id === 'page_list' ? 'Other pages: are these all of them?' : d.partial && d.id === 'content' ? 'Who writes the text' : d.title;
+
+function questionsView(st) {
+  const shown = S.all ? st.questions : st.questions.slice(0, 5), card = (q, n) => {
+    const a = S.answers[q.key], open = d => R.TEMPLATES[S.type].find(x => x.id === d)?.title.toLowerCase();
+    const affects = q.d.changes.filter(c => st.decisions.some(d => d.id === c && !d.done));
+    if (a?.kind === 'builder') return `<div class="question"><h3>${n}. ${esc(q.d.title)}: the client left this to you</h3><p class="small grey">“You decide” is permission, not a decision. Write your choice, then get the client’s OK.</p>
+      <div class="row"><input type="text" id="c-${q.key}" data-draft="${q.key}" aria-label="Your choice" value="${esc(S.drafts[q.key] ?? a.text)}" placeholder="For example: no care after launch"><button data-do="choice" data-k="${q.key}">${a.text ? 'Change my choice' : 'Save my choice'}</button>
+      ${a.text ? `<button class="main" data-do="agreed" data-k="${q.key}">The client said OK</button>` : ''}<button class="plain" data-do="clear" data-k="${q.key}">Undo</button></div>${a.text ? '<p class="small"><b class="tag lu">Waiting for the client’s OK</b></p>' : ''}${err(q.key)}</div>`;
+    return `<div class="question"><h3>${n}. ${esc(q.q)}</h3>
+      <p class="small grey">${q.d.title}${S.type === 'website' ? `. Score ${q.score}: ${q.d.split} for how far apart the results are${affects.length ? `, plus ${Math.min(3, affects.length)} because it can change ${affects.map(open).join(', ')}` : ''}` : ''}</p>
+      ${q.a && !['deadline'].includes(q.d.id) ? `<div class="row"><span class="small">Possible readings:</span><button class="sm opt" data-do="option" data-k="${q.key}" data-v="${esc(q.a)}">${esc(q.a)}</button><button class="sm opt" data-do="option" data-k="${q.key}" data-v="${esc(q.b)}">${esc(q.b)}</button></div>` : ''}
+      <div class="row"><input type="text" id="a-${q.key}" data-draft="${q.key}" aria-label="What the client said" value="${esc(S.drafts[q.key])}" placeholder="Neither? Write what the client said"><button data-do="answer" data-k="${q.key}">Save answer</button><button class="plain" data-do="decide" data-k="${q.key}">Client said “you decide”</button></div>${err(q.key)}</div>`;
+  };
+  const done = Object.entries(S.answers).filter(([, a]) => a.kind === 'client' || a.ok);
+  return `<h2 id="h" tabindex="-1">${st.questions.length ? 'Ask the client' : 'No questions left'}</h2>
+  ${st.questions.length ? `<div class="row"><button class="main" data-do="copyq">Copy ${st.questions.length > 5 && !S.all ? 'these five questions' : 'these questions'}</button><label>Answers came by <select id="source" data-change="source">${SOURCES.map(s => `<option ${s === S.source ? 'selected' : ''}>${s}</option>`).join('')}</select></label></div>
+  <details class="box" ${S.reply || S.matches ? 'open' : ''}><summary><b>Paste the client’s whole reply</b></summary><div class="stack" style="margin-top:12px"><textarea id="reply" rows="4" aria-label="The client’s reply" maxlength="${MAX}">${esc(S.reply)}</textarea>
+    <div class="row"><button data-do="match">Match to questions</button>${S.text === SAMPLES.bakery[1] ? '<button class="sm" data-do="samplereply">Use a sample reply</button>' : ''}</div>${err('reply')}${S.matches ? matchList(st) : ''}</div></details>
+  ${shown.map((q, i) => card(q, i + 1)).join('')}${st.questions.length > 5 ? `<button data-do="all">${S.all ? 'Show only the first five' : `Show all ${st.questions.length}`}</button>` : ''}` : '<p>Every open point has an answer. Go to the brief to check and copy it.</p>'}
+  ${done.length ? `<h3>Answers so far</h3>${done.map(([k, a]) => `<div class="item" style="grid-template-columns:150px 1fr auto"><b>${title(k.split(':')[0])}</b><div><q class="q">${esc(a.text)}</q><p class="small grey">${esc(sourceOf(a))}</p></div><button class="sm" data-do="clear" data-k="${k}">Change</button></div>`).join('')}` : ''}`;
+}
+const err = k => S.errors[k] ? `<p class="error" role="alert" style="margin-top:8px">${esc(S.errors[k])}</p>` : '';
+const sourceOf = a => a.kind === 'builder' ? `Builder’s choice, agreed by the client, by ${a.source}` : `Client, by ${a.source}`;
+const matchList = st => `<p>Check each match before saving.</p>${S.matches.map((m, i) => `<div class="item" style="grid-template-columns:1fr auto"><div><q class="q">${esc(m.quote)}</q>${m.problem ? `<p class="small" style="color:#8A3D00">${esc(m.problem)}</p>` : ''}</div><select aria-label="Answers which question" data-change="match" data-i="${i}" id="match-${i}"><option value="">Do not use</option>${st.questions.map(q => `<option value="${q.key}" ${q.key === m.key ? 'selected' : ''}>${esc(q.key.includes(':') ? q.d.title + ': ' + (q.items[0]?.quote || '').slice(0, 24) : q.d.title)}</option>`).join('')}</select></div>`).join('')}<button class="main" data-do="savematches">Save these answers</button>`;
+
+// ---------- Two builders ----------
+const PAIRS = { order: ['Message us', ['Cart', 'Payment', 'Order list']], booking: ['Contact to book', ['Calendar', 'Booking list']], payment: ['Payment link', ['Payment', 'Order list']], login: ['Staff log in', ['Sign up', 'My account']], dashboard: ['', ['Admin']], donations: ['Bank details', ['Donate', 'Receipt']] };
+
+function twoSites(st) {
+  const answer = k => { const a = S.answers[k]; return a && (a.kind === 'client' || a.ok) ? R.clean(a.text) : ''; };
+  const listed = answer('page_list'), fromAnswer = listed ? R.findPhrases(S.answers.page_list.text).filter(p => p.topic === 'page_list').flatMap(p => R.splitList(S.answers.page_list.text.slice(p.start, p.end))) : [];
+  const names = (st.names.length ? st.names : fromAnswer.filter(n => !/\d|only|page/i.test(n))).map(n => n[0].toUpperCase() + n.slice(1));
+  const a = names.length ? [...names] : ['Home'], b = names.length ? [...names] : ['Home', 'About', 'Services', 'Contact'];
+  if (listed && !names.length) { b.length = 0; b.push(...a); }
+  const buttonA = [], buttonB = [], own = [];
+  const topics = new Set(S.items.filter(i => i.topic === 'features' && i.side !== 'out').map(i => i.name));
+  for (const t of topics) {
+    if (t === 'blog' && S.items.some(i => i.name === 'blog' && i.label === 'unclear')) { if (!listed) b.push('Blog'); else if (/\bblog\b/.test(listed) && !/\bno blog|without/.test(listed)) { a.push('Blog'); b.push('Blog'); } continue; }
+    const pair = PAIRS[t]; if (!pair) continue;
+    const said = answer('features:' + t), item = S.items.find(i => i.name === t);
+    const known = said || (item.label === 'confirmed' ? R.clean(item.quote) : '');
+    const web = /cart|checkout|on the website|website itself|online|own account|every visitor|pick a time|all text/.test(known), hand = /message|whatsapp|chat|call|phone|contact|link|staff|account shown|cash|nothing/.test(known);
+    if (known && web === hand) { own.push(S.answers['features:' + t]?.text || item.quote); continue; }
+    if (!known || hand) buttonA.push(pair[0]); if (known && hand) buttonB.push(pair[0]);
+    if (!known || web) b.push(...pair[1]); if (known && web) a.push(...pair[1]);
+  }
+  const s = answer('structure') || S.items.filter(i => i.topic === 'structure' && i.label === 'confirmed').map(i => R.clean(i.quote)).join(' ');
+  return { a: [...new Set(a)], b: [...new Set(b)], buttonA: buttonA.filter(Boolean), buttonB: buttonB.filter(Boolean), own, one: /\bone\b|single|sections/.test(s) };
+}
+
+function drawSite(pages, buttons, one, extra) {
+  const W = 100, H = 122, ink = '#1D3FA8', hold = pages.findIndex(p => /menu|product|service|shop/i.test(p)), at = hold < 0 ? 0 : hold;
+  const bar = (x, y, w, o = .7) => `<rect x="${x}" y="${y}" width="${w}" height="3" fill="${ink}" opacity="${o}"/>`, box = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${ink}" opacity=".22"/>`;
+  const inside = p => /home/i.test(p) ? box(8, 22, 84, 36) + bar(8, 66, 70) + bar(8, 74, 80) + bar(8, 82, 54)
+    : /menu|product|service|gallery|shop|course|room/i.test(p) ? [0, 1, 2].map(i => [0, 1].map(j => box(8 + i * 29, 22 + j * 32, 24, 18) + bar(8 + i * 29, 44 + j * 32, 18)).join('')).join('')
+    : /contact|location/i.test(p) ? bar(8, 26, 60) + bar(8, 35, 74) + box(8, 46, 84, 46)
+    : /payment|sign up|donate|account|admin/i.test(p) ? [24, 44, 64].map(y => `<rect x="8" y="${y}" width="84" height="13" fill="none" stroke="${ink}"/>`).join('') + box(8, 88, 84, 14)
+    : /cart|list|blog|calendar|receipt/i.test(p) ? [24, 44, 64, 84].map(y => box(8, y, 14, 13) + bar(28, y + 5, 60)).join('') : [26, 36, 46, 56, 66].map((y, i) => bar(8, y, 80 - i * 7)).join('');
+  const button = (i, y) => i === at ? buttons.slice(0, 2).map((b, k) => `<rect x="8" y="${y - k * 18}" width="84" height="16" rx="2" fill="${ink}"/><text x="50" y="${y + 11.5 - k * 18}" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff">${esc(b)}</text>`).join('') : '';
+  const cut = p => esc(p.length > 14 ? p.slice(0, 13) + '…' : p);
+  if (one) { const h = 20 + pages.length * 104; return `<svg viewBox="-2 -2 440 ${h + 4}" role="img" aria-label="One page with sections: ${esc(pages.join(', '))}"><rect width="${W}" height="${h}" fill="#fff" stroke="${ink}" stroke-width="1.5"/>${pages.map((p, i) => `<g transform="translate(0,${i * 104})">${inside(p)}${button(i, 100)}<text x="${W + 14}" y="66" font-size="14" fill="${ink}">${cut(p)} section</text></g>`).join('')}</svg>`; }
+  const rows = Math.ceil(pages.length / 4);
+  return `<svg viewBox="-2 -2 440 ${rows * 154}" role="img" aria-label="${pages.length} pages: ${esc(pages.join(', '))}">${pages.map((p, i) => `<g transform="translate(${i % 4 * 110},${Math.floor(i / 4) * 154})"><rect width="${W}" height="${H}" fill="#fff" stroke="${ink}" stroke-width="${extra.includes(p) ? 3 : 1.4}"/><path d="M0 14H${W}" stroke="${ink}"/><circle cx="7" cy="7" r="2" fill="${ink}"/><circle cx="14" cy="7" r="2" fill="${ink}"/>${inside(p)}${button(i, 102)}<text x="50" y="${H + 17}" text-anchor="middle" font-size="13" font-weight="${extra.includes(p) ? 700 : 500}" fill="${ink}">${cut(p)}</text></g>`).join('')}</svg>`;
+}
+
+function sitesView(st) {
+  const t = twoSites(st), open = st.decisions.filter(d => !d.done), count = p => t.one ? '1 page' : `${p.length} ${p.length === 1 ? 'page' : 'pages'}`;
+  return `<h2 id="h" tabindex="-1">${st.ready ? 'Both builders would now deliver the same job' : 'Two honest builders, one message'}</h2>
+  <p>${st.ready ? 'Every decision has a written outcome that the client agreed to. The fonts may still differ, but not the work.' : 'Both of these fit everything the client has said so far. They are possible readings, not part of the brief. Each answer removes a difference.'}</p>
+  <div class="sites"><div><h3>Builder A: ${count(t.a)}</h3>${drawSite(t.a, t.buttonA, t.one, [])}</div><div class="eq" role="img" aria-label="${st.ready ? 'the same' : 'different'}">${st.ready ? '=' : '≠'}</div><div><h3>Builder B: ${count(t.b)}</h3>${drawSite(t.b, t.buttonB, t.one, t.b.filter(p => !t.a.includes(p)))}</div></div>
+  ${t.own.length ? `<p class="note">Cannot be drawn, so here are the client’s own words: ${t.own.map(o => `<q class="q">${esc(o)}</q>`).join(', ')}</p>` : ''}
+  ${open.length ? `<h3>What could still differ</h3><div class="scroll"><table><tr><th>Decision</th><th>Builder A may think</th><th>Builder B may think</th><th class="num">Score</th></tr>${open.map(d => `<tr><td><b>${d.title}</b></td><td>${d.a}</td><td>${d.b}</td><td class="num">${d.score}</td></tr>`).join('')}</table></div>
+  <details><summary>How the score works</summary><p class="small" style="margin-top:8px">Points for how far apart the two results are (1 to 3), plus one for each open decision it could change, up to 3. These numbers were set by hand as a rule of thumb. They are not a proven measure.</p><ul class="small">${st.decisions.map(d => `<li><b>${d.title}:</b> ${d.reason}</li>`).join('')}</ul></details><button data-do="view" data-k="questions">Go to the questions</button>` : ''}`;
+}
+
+// ---------- Brief ----------
+function briefRows(st) {
+  const rows = [], line = i => ({ kind: i.edited !== undefined ? 'edited' : 'sure', id: i.id, text: i.edited ?? i.quote, side: i.side });
+  const mineOf = d => S.items.filter(i => d ? i.topic === d.id || (d.id === 'features' && !R.TEMPLATES[S.type].some(x => x.id === i.topic) && i.topic !== 'deliverable') : i.topic === 'deliverable');
+  const lines = items => items.filter(i => i.label === 'confirmed' || i.edited !== undefined).map(line);
+  rows.push({ id: 'project', title: 'Project', lines: [...lines(mineOf(null)), ...mineOf(null).filter(i => i.label !== 'confirmed' && i.edited === undefined).map(i => ({ kind: 'open', quotes: [i.quote] }))] });
+  for (const d of st.decisions) {
+    const out = lines(mineOf(d));
+    for (const [k, a] of Object.entries(S.answers)) if (k.split(':')[0] === d.id && (a.kind === 'client' || a.ok)) out.push({ kind: 'answer', text: a.text, about: S.items.filter(i => k.startsWith('features:') && (i.name === k.split(':')[1] || i.id === k.split(':')[1]) && i.label !== 'confirmed').map(i => i.quote)[0], source: sourceOf(a) });
+    for (const q of st.questions.filter(q => q.d.id === d.id)) out.push({ kind: 'open', quotes: q.items.filter(i => i.edited === undefined).map(i => i.quote), wait: S.answers[q.key]?.text });
+    rows.push({ id: d.id, title: d.title, lines: out });
+  }
+  rows.forEach(r => (S.notes[r.id] || []).forEach((text, n) => r.lines.push({ kind: 'note', text, n })));
+  return rows;
+}
+
+function briefView(st) {
+  const show = (r, l) => l.kind === 'open' ? `<div class="line"><b class="tag lm">To be confirmed</b> ${l.quotes.map(x => `<q class="u">${esc(x)}</q>`).join(' ')}${l.wait ? ` <span class="small">Your choice, waiting for OK: ${esc(l.wait)}</span>` : ''}</div>`
+    : l.kind === 'answer' ? `<div class="line">${l.about ? `<q class="q">${esc(l.about)}</q>: ` : ''}<q class="c">${esc(l.text)}</q><div class="row small"><b class="tag lc">Confirmed</b><span class="grey">${esc(l.source)}</span></div></div>`
+    : `<div class="line"><textarea rows="1" id="e-${l.id || r.id + l.n}" data-edit="${l.id || ''}" data-note="${r.id}" data-n="${l.n ?? ''}" aria-label="${esc(r.title)} line">${esc(l.text)}</textarea><div class="row small">${l.kind === 'sure' ? `<b class="tag lc">Confirmed</b><span class="grey">${l.side === 'out' ? 'Not included' : 'Included'}. The client’s words</span>` : `<b class="tag ln">Builder’s note</b><span class="grey">Not said by the client</span>${l.kind === 'edited' ? `<button class="sm" data-do="restore" data-k="${l.id}">Put the client’s words back</button>` : `<button class="sm" data-do="dropnote" data-k="${r.id}" data-n="${l.n}">Delete note</button>`}`}</div></div>`;
+  const list = checklist(st);
+  return `<h2 id="h" tabindex="-1">Brief: ${st.ready ? 'ready to build from' : 'draft'}</h2>
+  <div class="row"><button class="main" data-do="copyb">Copy the brief</button><button data-do="print">Print or save as PDF</button></div>
+  <p class="grey">Edit any line. If you change the client’s words, the line becomes a builder’s note and the point opens again.</p>
+  <div class="brief"><div>${briefRows(st).map(r => `<div class="brow"><b>${r.title}</b><div>${r.lines.map(l => show(r, l)).join('') || '<p class="grey">Nothing stated.</p>'}<button class="plain small" data-do="addnote" data-k="${r.id}" id="n-${r.id}" aria-label="Add a note to ${esc(r.title)}">Add a note</button></div></div>`).join('')}</div>
+  <div class="box"><h3>Deliverables checklist</h3><ul class="check">${list.sure.map(x => `<li><label><input type="checkbox" id="t-${esc(x)}" data-tick="${esc(x)}" ${S.ticks[x] ? 'checked' : ''}><span>${esc(x)}</span></label></li>`).join('') || '<li class="grey">Nothing is confirmed yet.</li>'}</ul>
+  ${list.wait.length ? `<h3 style="margin-top:14px">Waiting for the client</h3><ul class="check">${list.wait.map(x => `<li class="wait">${esc(x)}</li>`).join('')}</ul>` : ''}</div></div>`;
+}
+
+function checklist(st) {
+  const sure = S.items.filter(i => i.label === 'confirmed' && i.side === 'in' && ['page_list', 'features', 'content', 'deliverable'].includes(i.topic))
+    .flatMap(i => i.topic === 'page_list' && st.names.length ? (/\d|only|three|two|four|five|six/i.test(i.quote) ? [] : R.splitList(i.quote).map(n => n + ' page')) : [i.quote]);
+  for (const [k, a] of Object.entries(S.answers)) if (/^(features|content|page_list|deliverables)/.test(k) && (a.kind === 'client' || a.ok) && !/^(no\b|none|client chose: no\b)/i.test(a.text)) sure.push(a.text);
+  return { sure: [...new Set(sure)], wait: st.questions.map(q => q.items[0] && q.d.id === 'features' ? `${q.d.title}: ${q.items[0].quote}` : q.d.partial ? '' : missingName(st.decisions.find(d => d.id === q.d.id))) .filter(Boolean) };
+}
+
+function briefText(st) {
+  const out = [`PROJECT BRIEF (${st.ready ? 'ready' : st.core && S.type === 'website' ? 'core settled, not ready' : 'draft'})`, ''];
+  for (const r of briefRows(st)) {
+    out.push(r.title.toUpperCase());
+    for (const l of r.lines) out.push(l.kind === 'open' ? `- To be confirmed${l.quotes.length ? ': ' + l.quotes.map(x => `“${x}”`).join(', ') : ''}${l.wait ? ` (builder suggests: ${l.wait})` : ''}` : l.kind === 'answer' ? `- ${l.about ? `“${l.about}”: ` : ''}“${l.text}” [${l.source}]` : l.kind === 'sure' ? `- “${l.text}” [Confirmed, ${l.side === 'out' ? 'not included' : 'included'}]` : `- ${l.text} [Builder’s note, not said by the client]`);
+    if (!r.lines.length) out.push('- Nothing stated');
+    out.push('');
+  }
+  const list = checklist(st);
+  return out.concat('CHECKLIST', ...list.sure.map(x => `[${S.ticks[x] ? 'x' : ' '}] ${x}`), ...list.wait.map(x => `[?] ${x} (waiting for the client)`)).join('\n');
+}
+
+async function copy(text, done) {
+  try { await navigator.clipboard.writeText(text); say(done); } catch {
+    const t = Object.assign(document.createElement('textarea'), { value: text }); document.body.append(t); t.select();
+    say(document.execCommand('copy') ? done : 'Copying is blocked here. Select the text and copy it yourself.'); t.remove();
+  }
+}
+
+// ---------- Actions ----------
+function begin(ai, notice, sent) {
+  S.items = R.review(S.text, ai, sent);
+  Object.assign(S, { step: 'work', view: 'review', notice, busy: false, error: '', source: SOURCES[0], type: S.type || R.detectType(S.text) || 'website' });
+  draw('#h');
+}
+const item = k => S.items.find(i => i.id === k);
+const decision = k => k.split(':')[0];
+function save(k, text, kind = 'client') {
+  S.answers[k] = { kind, text, source: S.source, ok: false }; delete S.drafts[k]; delete S.errors[k];
+}
+const progress = before => { const st = now(); say(st.ready ? 'Ready: every decision is settled' : st.core && !before.core ? 'Core settled' : 'Saved'); };
+
+const actions = {
+  sample(e) { S = { ...fresh(), text: SAMPLES[e.k][1] }; draw('#text'); },
+  preview() {
+    S.error = ''; S.junk = false;
+    if (!S.text.trim()) S.error = 'Paste the client’s message first, or try one of the examples.';
+    else if (!R.detectType(S.text) && !R.findPhrases(S.text).length) { S.error = 'This does not look like a project request. Paste the message where the client says what they want made.'; S.junk = true; }
+    if (S.error) return draw('#text');
+    S.step = 'preview'; draw('#h');
+  },
+  anyway() { S.error = ''; S.junk = false; S.step = 'preview'; draw('#h'); },
+  back() { S.step = 'start'; S.error = ''; S.hidden = []; draw('#text'); },
+  hide(e) { const a = +e.a, b = +e.b, on = S.hidden.findIndex(h => h.start < b && h.end > a); if (on >= 0) S.hidden.splice(on, 1); else S.hidden.push({ start: a, end: b }); const y = $('.words').scrollTop; draw(); $('.words').scrollTop = y; },
+  hideword() { const w = $('#hideword').value.trim(); const at = w && R.locate(S.text, w); S.error = at ? '' : 'Those words are not in the message.'; if (at) S.hidden.push(at); draw('#hideword'); },
+  unhide() { S.hidden = []; draw(); },
+  remove() { for (const p of privates().filter(R.mustRemove).reverse()) S.text = S.text.slice(0, p.start) + '[removed]' + S.text.slice(p.end); S.hidden = []; draw('#h'); },
+  basic() { begin(null, 'This is a basic review. Only the word check has read the message, so nothing is Confirmed until you agree with it.'); },
+  async ai() {
+    if (S.busy) return; S.busy = true; draw(); say('Reading the message');
+    const sent = masked(), mine = S;
+    try {
+      const r = await fetch('/api/review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: sent }), signal: AbortSignal.timeout(25000) });
+      const d = await r.json(); if (!r.ok) throw new Error(d.error);
+      if (S === mine) begin(d.items, '', sent);
+    } catch { if (S === mine) begin(null, 'The AI did not answer, so this is a basic review. Only the word check has read the message, and nothing is Confirmed until you agree with it.'); }
+  },
+  view(e) { S.view = e.k; draw('#h'); },
+  show(e) { document.querySelectorAll('mark.hot').forEach(m => m.classList.remove('hot')); const m = $('#m-' + e.k); m.classList.add('hot'); m.scrollIntoView({ block: 'nearest' }); },
+  confirm(e) { const i = item(e.k); Object.assign(i, { label: 'confirmed', side: i.firm, edited: undefined }); draw(); say('Confirmed'); },
+  lower(e) { const i = item(e.k); Object.assign(i, { label: 'unclear', firm: i.side, side: undefined, reason: 'lowered' }); draw(); say('Marked as unclear'); },
+  pick() {
+    const text = $('#pick').value, topic = $('#picktopic').value; S.pick = { text, topic }; S.errors.pick = '';
+    const at = R.locate(S.text, text);
+    if (!at) S.errors.pick = 'Those exact words are not in the message, so they cannot be used.';
+    else if (S.items.some(i => i.start < at.end && at.start < i.end)) S.errors.pick = 'Part of that is already in the list.';
+    else {
+      const m = R.meaning(S.text, at, topic), i = { ...at, topic, id: 'p' + Date.now(), quote: S.text.slice(at.start, at.end), label: m.side ? 'confirmed' : 'unclear', side: m.side, reason: m.reason };
+      S.items = [...S.items, i].sort((a, b) => a.start - b.start); S.pick = {}; say(m.side ? 'Added as Confirmed' : 'Added as Unclear: ' + R.why(i));
+    }
+    draw();
+  },
+  all() { S.all = !S.all; draw(); },
+  copyq() { const st = now(), l = S.all ? st.questions : st.questions.slice(0, 5); copy(`Hi! Before I start, could you help me with ${l.length === 1 ? 'one question' : `these ${l.length} questions`}?\n\n${l.map((q, i) => `${i + 1}. ${S.answers[q.key]?.text ? `You left “${q.d.title.toLowerCase()}” to me. I suggest: ${S.answers[q.key].text}. Is that OK?` : q.q}`).join('\n')}\n\nIf none of these fits, tell me in your own words.`, 'Questions copied'); },
+  option(e) { const before = now(); save(e.k, 'Client chose: ' + e.v); draw('#h'); progress(before); },
+  answer(e) {
+    const text = $('#a-' + CSS.escape(e.k)).value.trim(), problem = R.checkAnswer(decision(e.k), text), before = now();
+    S.drafts[e.k] = text;
+    if (problem) { S.errors[e.k] = problem; return draw('#a-' + CSS.escape(e.k)); }
+    if (R.isDelegated(text)) save(e.k, '', 'builder'); else save(e.k, text);
+    draw(); progress(before);
+  },
+  decide(e) { save(e.k, '', 'builder'); draw('#c-' + CSS.escape(e.k)); },
+  choice(e) { const t = $('#c-' + CSS.escape(e.k)).value.trim(); if (t.length < 2) S.errors[e.k] = 'Write what you will do.'; else { save(e.k, t, 'builder'); say('Saved. Now ask the client to agree'); } draw(); },
+  agreed(e) { const before = now(); Object.assign(S.answers[e.k], { ok: true, source: S.source }); draw('#h'); progress(before); },
+  clear(e) { delete S.answers[e.k]; delete S.drafts[e.k]; delete S.errors[e.k]; draw('#h'); },
+  samplereply() { S.reply = REPLIES[now().core ? 1 : 0]; S.matches = null; S.errors.reply = ''; draw(); },
+  match() {
+    S.reply = $('#reply').value; S.errors.reply = S.reply.trim() ? '' : 'Paste the client’s reply first.';
+    S.matches = S.reply.trim() ? R.readReply(S.reply, now().questions).map(m => ({ ...m, problem: m.key ? R.checkAnswer(decision(m.key), m.quote) : 'Not matched. Choose a question, or leave it out.' })) : null; draw();
+  },
+  savematches() {
+    const before = now(), by = {}; let saved = 0;
+    for (const m of S.matches) if (m.key && !m.problem) (by[m.key] ||= []).push(m.quote);
+    for (const [k, l] of Object.entries(by)) { const t = l.join('. '); R.isDelegated(t) ? save(k, '', 'builder') : save(k, t); saved++; }
+    const left = S.matches.filter(m => m.problem || !m.key);
+    S.matches = left.length ? left : null; S.reply = left.map(m => m.quote).join('. '); S.errors.reply = saved ? '' : 'None of these can be saved yet. See the notes beside each one.';
+    draw('#h'); if (saved) progress(before);
+  },
+  restore(e) { const i = item(e.k); Object.assign(i, { label: 'confirmed', side: i.firm, edited: undefined }); draw(); say('The client’s words are back'); },
+  addnote(e) { (S.notes[e.k] ||= []).push(''); draw(`#e-${e.k}${S.notes[e.k].length - 1}`); },
+  dropnote(e) { S.notes[e.k].splice(+e.n, 1); draw(); },
+  copyb() { copy(briefText(now()), 'Brief copied'); },
+  print() { window.print(); },
+};
+
+document.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b && !b.disabled) actions[b.dataset.do](b.dataset); });
+$('#restart').addEventListener('click', () => { if (confirm('Start again? This clears the message, answers and notes.')) { S = fresh(); draw('#text'); } });
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'text') { S.text = t.value; $('#count').textContent = `${t.value.length} of ${MAX} characters`; }
+  if (t.id === 'reply') S.reply = t.value;
+  if (t.dataset.draft) S.drafts[t.dataset.draft] = t.value;
+});
+document.addEventListener('change', e => {
+  const t = e.target, d = t.dataset;
+  if (d.change === 'type') { S.type = t.value; S.answers = {}; S.errors = {}; if (S.view === 'sites') S.view = 'review'; draw(); }
+  if (d.change === 'source') S.source = t.value;
+  if (d.change === 'match') { const m = S.matches[+d.i]; m.key = t.value; m.problem = m.key ? R.checkAnswer(decision(m.key), m.quote) : 'Not used.'; draw(); }
+  if (d.tick) S.ticks[d.tick] = t.checked;
+  if (d.edit) {
+    const i = item(d.edit);
+    if (R.sameWords(t.value, i.quote)) { if (i.edited !== undefined) actions.restore({ k: i.id }); }
+    else if (i.edited !== undefined) i.edited = t.value;
+    else { Object.assign(i, { edited: t.value, label: 'unclear', firm: i.side, side: undefined, reason: 'edited' }); draw(); say('Changed to a builder’s note'); }
+  } else if (d.note) S.notes[d.note][+d.n] = t.value;
+});
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
+  if (e.target.id === 'hideword') actions.hideword(); else if (e.target.id === 'pick') actions.pick();
+  else if (e.target.id.startsWith('a-')) actions.answer({ k: e.target.dataset.draft }); else if (e.target.id.startsWith('c-')) actions.choice({ k: e.target.dataset.draft });
+});
+document.addEventListener('mouseup', () => {                      // selecting words in the message fills the box
+  const s = getSelection(), t = s.toString().trim();
+  if (t && S.view === 'review' && $('#pick') && $('#message')?.contains(s.anchorNode)) $('#pick').value = t;
+});
+draw();
