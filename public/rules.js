@@ -63,7 +63,7 @@ const DELEGATED = /\b(?:you|u|aap|builder) (?:can )?(?:decide|choose|pick)\b|\b(
 const VAGUE = [
   ['deadline', /\b(?:asap|as soon as possible|urgent(?:ly)?|soon|quick(?:ly)?|fast(?!er)(?! (?:loading|website|site))|jaldi(?: se)?|early|no rush|no hurry|whenever|anytime)\b/g],
   ['budget', /\b(?:cheap|affordable|reasonable(?: price)?|low budget|tight budget|budget is (?:low|tight|flexible|limited|small)|not too expensive)\b/g],
-  ['look', /\b(?:something )?(?:modern|simple|nice|clean|cool|professional|premium|beautiful|attractive|fancy|minimal(?:ist)?|elegant|bold|unique|trendy|stylish|classy|user[- ]friendly|eye[- ]catching|basic|accha|achha|badhiya|sundar)(?:(?:,| and| aur|, and) (?:modern|simple|nice|clean|cool|professional|premium|beautiful|attractive|fancy|minimal|elegant|bold|unique|trendy|stylish|classy|basic))*(?: (?:sa|si|look|design|feel)\b)?/g],
+  ['look', /\b(?:something )?(?:modern|simple|nice|clean|cool|professional|premium|beautiful|attractive|fancy|minimal(?:ist)?|elegant|bold|unique|trendy|stylish|classy|user[- ]friendly|eye[- ]catching|basic|acc?hh?[aie]|badhiya|sundar)(?:(?:,| and| aur|, and) (?:modern|simple|nice|clean|cool|professional|premium|beautiful|attractive|fancy|minimal|elegant|bold|unique|trendy|stylish|classy|basic))*(?: (?:sa|si|look|design|feel)\b)?/g],
   ['features', /\b(?:etc|and so on|the usual stuff|some features|all the features|all features|everything a normal \w+ has)\b/g],
   ['page_list', /\b(?:a few|some|several|many|couple of) pages\b/g],
 ];
@@ -83,7 +83,7 @@ const MONEY = '(?:₹ ?|rs\\.? ?|inr ?|\\$ ?|usd ?)\\d[\\d,]*(?:\\.\\d+)?(?: ?(?
 // Features. "wide" means the word has more than one normal way to build it.
 export const FEATURES = [
   ['order', `(?<!in )\\b(?:place |take |accept )?(?:online )?order(?:s|ing)?\\b(?: (?:cakes?|food|online|products?|items?|flowers|books|sweets|tiffins?|(?:on|via|through|by|from) (?:whatsapp|phone|message|call)))*`, true],
-  ['booking', `\\b(?:online )?book(?:ing)?s? (?:(?:a|an|the) )?(?:appointments?|tables?|rooms?|slots?|classes|class|tickets?|online|visits?|system|form|session)s?\\b(?: online)?|\\b(?:appointments?|reservations?|online booking)\\b`, true],
+  ['booking', `\\b(?:online )?book(?:ing)?s? (?:(?:a|an|the) )?(?:appointments?|tables?|rooms?|slots?|classes|class|tickets?|online|visits?|system|form|session)s?\\b(?: online)?|\\b(?:(?:table|room|appointment|slot|class|ticket|online) bookings?|appointments?|reservations?)\\b`, true],
   ['payment', `\\b(?:secure )?(?:online )?payments?(?: (?:system|gateway|link|option))?\\b|\\bpay (?:online|on the (?:site|website))\\b`, true],
   ['login', `\\b(?:log ?in|sign ?up|sign ?in|user accounts?|members? area)\\b`, true],
   ['form', `\\b(?:contact|enquiry|inquiry|feedback|admission|registration|quote) form\\b`],
