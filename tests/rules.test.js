@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as R from '../public/rules.js';
 import { messages } from './messages.js';
+import { attacks } from './attacks.js';
+
+R.clock.today = new Date(2026, 11, 31);
 
 export const BAKERY = 'Hi! We need a modern website for our bakery, ASAP. Home, menu and contact pages. People should be able to order cakes. Maybe a blog later. I’ll send the photos.';
 const ai = (...rows) => rows.map(([quote, topic, stance = 'wanted', conflicts_with = []]) => ({ quote, topic, stance, conflicts_with }));
@@ -97,6 +100,19 @@ test('a refusal at the end of a run-on message refuses only its own part', () =>
 test('a method named for one feature does not settle another', () => {
   const got = Object.fromEntries(R.review('We need online booking, payments through Razorpay and an admin panel.', null).map(i => [i.name, i.firm]));
   assert.deepEqual(got, { booking: undefined, payment: 'in', dashboard: undefined });
+});
+
+test('a wrong AI that says yes to everything cannot get a mention confirmed', () => {
+  for (const [text, quote, topic] of attacks) assert.ok(!R.review(text, ai([quote, topic])).some(i => i.label === 'confirmed' && i.side === 'in' && i.quote.includes(quote)), text);
+});
+
+test('plain requests are still confirmed', () => {
+  for (const [text, quote] of [['We need a contact form.', 'contact form'], ['Please add a gallery and a map.', 'gallery'], ['Hi, can you make a website with a contact form?', 'contact form'], ['Contact form chahiye.', 'Contact form'], ['- contact form\n- gallery', 'gallery'], ['I want a gallery, a blog and a map.', 'blog'], ['We need a search bar when people browse products.', 'search bar']])
+    assert.ok(R.review(text, ai([quote, 'features'])).some(i => i.label === 'confirmed'), text);
+});
+
+test('dates must be real, exact and not past', () => {
+  for (const [t, want] of [['15 January', ''], ['20/02/2027', ''], ['Feb 28 2027', ''], ['31/02/2027', 'nodate'], ['32 January', 'nodate'], ['5 March 2020', 'past'], ['03/04/2027', 'dayfirst'], ['soon', 'date']]) assert.equal(R.dateProblem(t), want, t);
 });
 
 test('private details are found, and masking keeps positions', () => {

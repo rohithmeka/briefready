@@ -50,13 +50,19 @@ export function mask(text, spans) {
 }
 
 // ---------- 3. Warning words ----------
-const TOGETHER = /\b(if|unless|except|prefer\w*|provided|depend(?:s|ing)|agar)\b|(?:n't|\bnot|\bnever)\b.*\b(exclude|avoid|skip|without|remove|drop|not|never)\b/;
+const TOGETHER = /\b(if|unless|except|prefer\w*|provided|assuming|permitting|as long as|depend(?:s|ing)|agar)\b|\bno\b.*\bwithout\b|(?:n't|\bnot|\bnever)\b.*\b(exclude|avoid|skip|without|remove|drop|not|never)\b/;
 const HEDGE = /\b(maybe|perhaps|might|possibly|probably|later|someday|eventually|ideally|hopefully|not sure|unsure|don't know|no idea|i think|i guess|thinking (?:of|about)|considering|optional|nice to have|some kind of|something like|or so|shayad|baad me(?:in)?|soch rahe|ho sake|dekhte)\b|\bcould\b(?! (?:you|u|someone|anyone)\b)|\bmay (?:be|want|need|add|also|have)\b/;
 const EARLIER = /\b(?:as|like|same|jaisa|jaise)\b.*\b(?:discussed|said|told|talked|mentioned|before|last time|earlier|bola|baat)\b|\bthe usual\b/;
 const CORRECTION = /\b(actually|scratch that|on second thought|instead|correction|ignore that|sorry,|wait,|nahi nahi)/;
-const REFUSAL = /\b(?:do not|don't|dont|does not|doesn't|won't|will not) (?:want|need|require|include|add)\b|\bno (?!problem|worries|idea|rush|hurry|doubt|later|longer|one\b)\w+|\bwithout\b|\bnot (?:needed|required|necessary|included)\b|\b(?:nahi|nahin|nhi) (?:chahiye|chaiye|karna)\b|\bmat (?:karna|dalna|daalna)\b/;
+const REFUSAL = /\b(?:do not|don't|dont|does not|doesn't|won't|will not) (?:want|need|require|include|add)\b(?! (?:just|only|to (?:miss|lose|skip|leave|forget|remove)))|\bno (?!problem|worries|idea|rush|hurry|doubt|later|longer|one\b)\w+|\bwithout\b|\bnot (?:needed|required|necessary|included)\b|\b(?:nahi|nahin|nhi) (?:chahiye|chaiye|karna)\b|\bmat (?:karna|dalna|daalna)\b/;
 const NEGATIVE = /n't\b|\b(?:dont|not|never|no|nahi|nahin|nhi|mat)\b/;
 const CHOICE = /\bor\b|\d\s?(?:-|to)\s?\d+ (?:pages|weeks|days)|\/\s?or\b/;
+// Wording that is not a plain yes: wishes, talk, the past, other people's sites, removal, "after" and "around".
+const NOT_YES = /\bwould(?: be|n't| love to discuss)|\blet(?:'s| us| me) (?!know)|\b(?:discuss|talk|decide|deciding|think|thinking|thought|consider|wonder|doubt|hate|dislike|against|forget|hold off|leave|remove|scrap|drop|cancel|avoid|skip|stop|stopped|waste|hardly|barely|nobody|neither|nor|either|instead|rather|once|tbd|tbc|competitors?|used to|had|was|were|did|didn't|previous(?:ly)?|roughly|approx\w*|along the lines)\b|\btoo (?:expensive|early|late|costly|much|soon)\b|\b(?:last|old|other|another) (?:site|website|developer|time|year|one)\b|\bin (?:the )?future\b|\bphase (?:2|3|two|three)\b|\bnext (?:year|phase|time)\b|\bwhen (?!people|someone|customers|visitors|users|they|parents|students)|\brehne do\b|\bzaroorat\b|\bdekhenge\b|\babhi nah/;
+const TAKE_BACK = /^\s*(?:no|nahi|nahin|sorry|wait),|^\s*no wait\b|^\s*(?:leave|forget|cancel|scrap|remove|drop|skip) (?:it|that|this)\b|\brehne do\b/;
+// Wording that plainly asks for something. Without it, a phrase is only a mention.
+const ASKS = /\b(?:needs?|wants?|add|include|including|includes|build|create|make|design|develop|set ?up|put|show|give|have|should|must|with|require[sd]?|looking for|would like|we'd like|i'd like|like|use|using|follow|please|can|will|handle|provide|send|take|do our|only|just|chahiye|chaiye|banao|bana do|banana|banani|banwana|karo|daal\w*|lagao|ke liye|hai|honi|pays?)\b|'ll\b/;
+const DEADLINE_CUE = /\b(?:live|launch(?:ed)?|ready|finish(?:ed)?|deadline|due|done|deliver(?:ed)?|complete[d]?|need|needed|want|by|before|until|till|tak)\b/;
 const METHOD = /\b(whatsapp|message|call(?:ing)?|phone|e-?mail|form|cart|checkout|upi|razorpay|stripe|paypal|gpay|payment link|link|calendar|otp|google|cash|instagram)\b/;
 const DELEGATED = /\b(?:you|u|aap|builder) (?:can )?(?:decide|choose|pick)\b|\b(?:up to|upto) (?:you|u)\b|\byour (?:choice|call)\b|\bwhatever you (?:think|feel|like|want)\b|\bas you (?:like|wish)\b|\baap dekh lo\b/;
 
@@ -151,8 +157,8 @@ const reasons = {
   hedge: 'Not a firm yes', earlier: 'Points to something that is not in this message',
   question: 'Asked as a question', negative: 'Has a “not” that is not a plain refusal',
   correction: 'The next sentence may correct this', vague: 'Can mean different things to different people',
-  choice: 'Names a choice, not a decision', pages: 'Separate pages, or sections of one page?', wide: 'There is more than one normal way to build this',
-  date: 'No exact date', clash: 'Clashes with another phrase', ai: 'The AI was not sure the client firmly wants this',
+  choice: 'Names a choice, not a decision', plain: 'Mentioned, but not plainly asked for', pages: 'Separate pages, or sections of one page?', wide: 'There is more than one normal way to build this',
+  date: 'No exact date', nodate: 'That date does not exist', past: 'That date has passed', dayfirst: 'Could be read day first or month first', clash: 'Clashes with another phrase', ai: 'The AI was not sure the client firmly wants this',
   single: 'Passed the word check. Needs a second yes', missed: 'The AI did not mark this. Needs a second yes', lowered: 'You marked this as not firm', edited: 'You reworded this in the brief, so it is a builder’s note now',
 };
 export const why = item => item.clash ? `Clashes with “${item.clash}”` : reasons[item.reason] || '';
@@ -167,17 +173,58 @@ export function meaning(text, span, topic) {
   if (HEDGE.test(c.words)) return { reason: 'hedge', whole: c };
   if (EARLIER.test(c.words)) return { reason: 'earlier', whole: c };
   if (/\?/.test(c.full) && !/^\s*(?:hi|hello|hey)?[^a-z]*(?:please )?(?:can|could|would|will) (?:you|u|someone|anyone)\b/.test(c.full)) return { reason: 'question', whole: c };
-  if (CORRECTION.test(c.next)) return { reason: 'correction', whole: c.both };
+  if (CORRECTION.test(c.next) || TAKE_BACK.test(c.next)) return { reason: 'correction', whole: c.both };
   if (CORRECTION.test(c.full) && !CORRECTION.test(c.full.slice(0, span.start - c.sentence.start + 1))) return { reason: 'correction', whole: c.sentence };
   if (REFUSAL.test(c.partWords)) return { side: 'out', whole: c.part };
   if (NEGATIVE.test(c.partWords.replace(/\bno (?:rush|hurry)\b/, ''))) return { reason: 'negative', whole: c.part };
   if (/n't\b|\bnot\b/.test(c.before) && !/\bnot (?:needed|required|necessary)\b/.test(c.before)) return { reason: 'negative', whole: c };
+  const said = topic === 'done' ? c.words.replace(/\b(?:when|once)\b/, '') : c.words;
+  if (NOT_YES.test(said) || /\b(?:against|hate|dislike|drop|scrap|skip|remove|forget|cancel|discuss|decide|leave) (?:it|that|this|them)\b/.test(c.full)) return { reason: 'hedge', whole: c };
   if (isVague(q)) return { reason: 'vague' };
-  if (CHOICE.test(q)) return { reason: 'choice' };
-  if (topic === 'deadline' && !new RegExp(FIRM_DATE).test(q)) return { reason: 'date' };
+  if (CHOICE.test(q) || (topic === 'features' && CHOICE.test(c.words))) return { reason: 'choice' };
+  if (topic === 'deadline') {
+    const problem = dateProblem(q);
+    if (problem) return { reason: problem };
+    if (/\b(?:after|around|about|not before)\b/.test(c.partWords)) return { reason: 'date' };
+  }
+  if (!plainlyAsked(c, q, topic)) return { reason: 'plain' };
   if (topic === 'budget' && /\b(?:around|about)\b/.test(q)) return { reason: 'vague' };
   if (topic === 'features' && FEATURES.some(([, re, wide]) => wide && new RegExp(re).test(q)) && !METHOD.test(near(c.partWords, q))) return { reason: 'wide' };
   return { side: 'in' };
+}
+
+// A plain request, or a bare line such as "- contact form" or "Black and gold".
+function plainlyAsked(c, q, topic) {
+  if (['content', 'done', 'approval', 'care', 'domain'].includes(topic)) return true;            // these finders already need a full statement
+  const line = c.partWords.includes(q) ? c.partWords : c.words;
+  const rest = line.replace(q, ' ').replace(new RegExp(`\\b(?:${PAGE}|${NUM}|separate|only|just|sirf|teen|do)\\b`, 'g'), ' ').replace(/\b(?:a|an|the|and|&|aur|also|or|pages?|for|our|my|hi|hello|hey|sir|dear team|colou?rs?|theme|features?|page names?|style)\b/g, ' ').replace(/[^a-z0-9]/g, '');
+  if (!rest) return true;
+  if (topic === 'deadline') return DEADLINE_CUE.test(c.partWords);
+  if (topic === 'budget') return /\b(?:budget|spend|pay|max(?:imum)?|under|up ?to|within|quote|cost|price)\b/.test(c.words);
+  if (topic === 'deliverable' && c.words.trim().indexOf(q) === 0) return true;
+  return ASKS.test(c.words);
+}
+
+// '' when the date is a real day that has not passed. today can be fixed by tests.
+export const clock = { today: new Date() };
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+export function dateProblem(text) {
+  const t = clean(text), m = t.match(new RegExp(FIRM_DATE));
+  if (!m) return 'date';
+  const slash = m[0].match(/(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})/);
+  let day, month, year;
+  if (slash) {
+    [day, month, year] = slash.slice(1).map(Number);
+    if (day <= 12 && month <= 12 && day !== month) return 'dayfirst';
+    if (month > 12) [day, month] = [month, day];
+  } else {
+    month = MONTHS.indexOf(m[0].match(new RegExp(`\\b${MONTH}\\b`))[0].slice(0, 3)) + 1;
+    day = +m[0].match(/\d{1,2}(?!\d)/)[0]; year = +(m[0].match(/\b\d{4}\b/) || [0])[0];
+  }
+  if (year && year < 100) year += 2000;
+  const real = new Date(year || 2028, month - 1, day);
+  if (!month || real.getMonth() !== month - 1 || real.getDate() !== day) return 'nodate';
+  return year && real < new Date(clock.today.getFullYear(), clock.today.getMonth(), clock.today.getDate()) ? 'past' : '';
 }
 
 const featureName = q => (FEATURES.find(([, re]) => new RegExp(re).test(clean(q))) || [])[0];
@@ -258,7 +305,7 @@ export function findClashes(items) {
   const usable = i => !['hedge', 'condition', 'question'].includes(i.reason);
   pairs(items.filter(i => i.topic === 'deadline' && i.reason !== 'vague' && usable(i)), (a, b) => norm(a) !== norm(b));
   pairs(items.filter(i => i.topic === 'budget' && /\d/.test(i.quote) && usable(i)), (a, b) => norm(a) !== norm(b));
-  pairs(items.filter(i => i.topic === 'features' && i.name), (a, b) => a.name === b.name && [a, b].some(x => (x.side || x.firm) === 'out') && [a, b].some(x => (x.side || x.firm) !== 'out' && usable(x)));
+  pairs(items.filter(i => i.topic === 'features' && i.name), (a, b) => a.name === b.name && (a.side || a.firm) !== (b.side || b.firm));
   const names = items.filter(isNames), counts = items.filter(i => i.topic === 'page_list' && pageCount(i.quote));
   if (names.length === 1) for (const c of counts) if (pageCount(c.quote) < splitList(names[0].quote).length) clash(names[0], c);
   pairs(counts, (a, b) => pageCount(a.quote) !== pageCount(b.quote));
@@ -301,6 +348,7 @@ export const READINGS = {
 
 // ---------- 8. Where things stand ----------
 const settlesText = q => /\b(text|content|copy|wording|writing|articles|everything)\b/i.test(q);
+const hasRounds = q => new RegExp(`\\b(?:${NUM}|no|unlimited|any number of) (?:rounds?|revisions?|changes)|no limit`).test(clean(q));
 const isClosed = (text, i) => /\b(only|just|exactly|sirf|no other|nothing else)\b/.test(clauseAt(text, i.start).words);
 
 // state: { text, type, items, answers }   answers[key]: { kind: 'client' | 'builder', text, source, ok }
@@ -330,6 +378,7 @@ export function standing({ text, type, items, answers }) {
         page_list: () => sure.some(i => isClosed(text, i) || names.length && pageCount(i.quote) === names.length),
         content: () => type === 'other' ? sure.length > 0 : sure.some(i => settlesText(i.quote)),
         deliverables: () => false,
+        approval: () => sure.some(i => hasRounds(i.quote)),
       }[d.id] || (() => sure.length > 0);
       partial = sure.length > 0 && !enough();
       // A line that was reworded or lowered after the answer opens the decision again.
@@ -382,15 +431,25 @@ export function checkAnswer(id, answer, names = []) {
   const t = clean(answer).trim();
   if (t.length < 2) return 'Write what the client said.';
   if (DELEGATED.test(t)) return '';
-  if (id === 'deadline') return new RegExp(FIRM_DATE).test(t) && !HEDGE.test(t) && !TOGETHER.test(t) ? '' : 'That is not an exact date yet. Ask for a day and month, such as 15 January.';
+  if (!/[a-z0-9]/.test(t)) return 'Write what the client said.';
+  if (/\?/.test(t)) return 'That is a question, not an answer.';
+  if (/\b(?:whatever|dunno|no clue|not yet|not decided|still deciding|tbd|tbc|let me (?:ask|check|think|see)|(?:will|'ll) (?:tell|let) you|get back to you|ask (?:my|him|her|them))\b/.test(t)) return 'The client has not decided yet.';
+  if (id === 'deadline') {
+    const problem = { date: 'That is not an exact date yet. Ask for a day and month, such as 15 January.', nodate: 'That date does not exist.', past: 'That date has already passed.', dayfirst: 'Is that day first or month first? Write it like 3 April.' }[dateProblem(t)];
+    if (problem) return problem;
+    if (HEDGE.test(t) || TOGETHER.test(t) || NEGATIVE.test(t) || /\b(?:after|around|about)\b/.test(t)) return 'That is not a firm date yet. Ask for one exact day.';
+    return '';
+  }
   if (HEDGE.test(t)) return 'That is not a firm answer yet. Ask the client to choose, or to say “you decide”.';
   if (TOGETHER.test(t)) return 'That answer has a condition or preference in it. Ask which one to plan for.';
   if (EARLIER.test(t)) return 'That points to an earlier chat. Write down what was agreed.';
   if (/^(?:yes|yeah|ok|okay|sure|haan|fine)[.!]?$/.test(t)) return 'Yes to which one? Write what the client chose.';
   if (/^no[.!]?$/.test(t) && id !== 'care') return 'No to which one? Write what the client chose.';
   if (id === 'page_list' && !names.length && !new RegExp(`\\b${PAGE}\\b|,`).test(t)) return 'No page has been named yet. Write the names of the pages.';
+  if (id === 'page_list' && /\bnot (?:the )?only\b/.test(t)) return 'Which other pages? Write their names.';
+  if (id === 'approval' && !hasRounds(t)) return 'How many rounds of changes? Write the number, or that there is no limit.';
   if (id === 'page_list' && /^(?:more|extra|other|some) pages?/.test(t)) return 'Which pages? Write their names.';
-  if (id === 'budget' && !/\d|quote/.test(t)) return 'There is no amount in that answer. Write the amount, or that the client wants a quote.';
+  if (id === 'budget' && !/\d[\d,]{2,}|\d ?(?:k|lakhs?|thousand)\b|(?:₹|rs\.?|\$) ?\d|quote/.test(t)) return 'There is no amount in that answer. Write the amount, or that the client wants a quote.';
   if (id === 'look' && isVague(t) && !/logo|colou?r|like|\.(?:com|in)/.test(t)) return 'That can still mean many styles. Ask for an example or the logo colours.';
   if (id === 'done' && /\b(?:good|nice|happy|satisfied|perfect)\b/.test(t)) return 'You could not both check that. Ask what must be working.';
   return '';
@@ -415,6 +474,9 @@ export function readReply(reply, questions) {
     return { quote, key };
   });
 }
+
+// Page names in an answer, leaving out "no blog".
+export const pagesIn = t => clean(t).split(/[,.;]|\band\b|\baur\b/).filter(p => !NEGATIVE.test(p) && !/without/.test(p)).flatMap(p => (p.match(new RegExp(`\\b${PAGE}\\b`)) || []).slice(0, 1));
 
 // ---------- 10. Edits ----------
 export const sameWords = (a, b) => clean(a).replace(/\s+/g, ' ').trim() === clean(b).replace(/\s+/g, ' ').trim();
