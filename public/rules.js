@@ -102,16 +102,16 @@ const FINDERS = [
   ['budget', `(?:(?:my |our |the |total |max(?:imum)? )?budget(?: is| of|:)? )?(?:(?:under|up to|upto|max(?:imum)?|within|around|about) )?(?:${MONEY})(?: max(?:imum)?)?|\\bbudget(?: is| of|:)? \\d[\\d,]*|\\bsend (?:me |us )?(?:a|your|the) quote\\b`],
   ['deadline', FIRM_DATE], ['deadline', SOFT_DATE],
   ['done', `\\b(?:(?:it is|it's|we are|we're|job is|call it) )?(?:done|finished|complete|accepted) (?:when|once)\\b[^.!?\\n]*`],
-  ['content', `\\b(?:i|we|you|he|she|they|my \\w+|our \\w+)(?:'ll|'ve| will| can| should| have| already have| must)*(?: also)? ?(?:send|provide|give|share|supply|write|take|have|make|prepare)?\\b(?: (?!but\\b)[\\w']+){0,5}? ${MATERIAL}\\b(?:(?:,| and| &)(?: the)? ${MATERIAL})*`],
+  ['content', `\\b(?:i|we|you|he|she|they|my \\w+|our \\w+)(?:'ll|'ve| will| can| should| have| already have| must)*(?: also)? ?(?:send|provide|give|share|supply|write|take|have|make|prepare)?\\b(?: (?!but\\b)[\\w']+){0,5}? ${MATERIAL}\\b(?:(?:,| and| &)(?: (?:send|provide|give|share|supply|write|take))?(?: the| all| my)? ${MATERIAL})*`],
   ['content', `\\b${MATERIAL}(?: (?:and|aur) ${MATERIAL})? (?:main|mai|hum|aap)\\b[^.!?\\n,]*`],
   ['approval', `[^.!?\\n]*\\b(?:approv\\w+|sign[- ]?off|revisions?|${NUM} rounds?|rounds of)\\b[^.!?\\n]*`],
   ['care', `[^.!?\\n,]*\\b(?:maintenance|maintain|after launch|after it goes live|monthly updates|(?:updates|support) after)\\b[^.!?\\n]*`],
   ['domain', `[^.!?\\n,]*\\b(?:domain|hosting)\\b[^.!?\\n,]*`],
   ['look', `(?:(?:use|match|follow|in) )?(?:our |my |the )?(?:logo(?:'s)?|brand)(?:'s)? colou?rs?\\b|\\bfollow (?:our|my|the) (?:existing )?logo\\b|\\b${COLOUR}(?:(?:, | and | & |/| aur )${COLOUR})*\\b(?: (?:colou?rs?|theme))?|\\b(?:similar to|like|inspired by) (?:https?://\\S+|\\S+\\.(?:com|in|org)\\b)`],
-  ['structure', `\\bseparate pages?\\b|\\b(?:one|single)[- ](?:long |scrolling )?page\\b(?: (?:site|website))?|\\bsections (?:of|on) (?:one|a single) page\\b`],
+  ['structure', `\\bseparate pages?\\b|\\b(?:one|single)[- ](?:long |scrolling )?page\\b|\\bsections (?:of|on) (?:one|a single) page\\b`],
   ['page_list', `\\b${PAGE}(?:(?:, ?(?:and |& )?| and | & | aur |/)${PAGE})+\\b|\\b${PAGE}(?= page\\b)|\\b(?:only |just |exactly |sirf )?${NUM}[- ]pages?\\b|\\bonly (?:those|these)(?: \\w+)?(?: pages?)?|\\b[a-z]+(?:, [a-z]+)+,? (?:and|&|aur) [a-z]+(?= pages\\b)`],
   ...FEATURES.map(([name, re]) => ['features', re, name]),
-  ['deliverable', `(?<!our )(?<!my )(?<!the )(?<!your )\\b(?:(?:e-?commerce|business|portfolio|wedding|company|school|personal|mobile|android|online) )?(?:web ?sites?|site|landing page|web ?app|app|logo|videos?|posters?|brochure|flyer|banner|branding|business cards?|online store)\\b(?: for (?:(?:our|my|the|a|an|his|her|their) )?${STOP}[a-z]+(?: ${STOP}[a-z]+){0,2})?`],
+  ['deliverable', `(?<!our )(?<!my )(?<!the )(?<!your )\\b(?:(?:e-?commerce|business|portfolio|wedding|company|school|personal|mobile|android|online) )?(?:web ?site|site|landing page|web ?app|app|logo|videos?|posters?|brochure|flyer|banner|branding|business cards?|online store)\\b(?: for (?:(?:our|my|the|a|an|his|her|their) )?${STOP}[a-z]+(?: ${STOP}[a-z]+){0,2})?`],
 ].map(([topic, re, name]) => ({ topic, name, re: new RegExp(re, 'g') }));
 
 const WEBSITE = /\b(web ?sites?|web ?page|landing page|site|web ?app|online store|portfolio site)\b/;
@@ -128,7 +128,7 @@ export function clauseAt(text, pos) {
   const t = clean(text);
   const all = sentences(text), i = all.findIndex(s => pos >= s.start && pos < s.end);
   const s = all[i] || { start: 0, end: text.length };
-  const next = all[i + 1] ? t.slice(all[i + 1].start, all[i + 1].end) : '';
+  const after = all[i + 1], next = after ? t.slice(after.start, after.end) : '';
   const body = t.slice(s.start, s.end);
   let a = s.start, b = s.end;
   if (!TOGETHER.test(body)) {
@@ -137,7 +137,7 @@ export function clauseAt(text, pos) {
       if (cut + m[0].length <= pos) a = cut + m[0].length; else if (cut > s.start) { b = cut; break; }
     }
   }
-  return { ...trim(text, a, b), sentence: trim(text, s.start, s.end), words: t.slice(a, b), full: body, next };
+  return { ...trim(text, a, b), sentence: trim(text, s.start, s.end), words: t.slice(a, b), full: body, next, both: after && trim(text, s.start, after.end) };
 }
 
 const reasons = {
@@ -158,7 +158,8 @@ export function meaning(text, span, topic) {
   if (HEDGE.test(c.words)) return { reason: 'hedge', whole: c };
   if (EARLIER.test(c.words)) return { reason: 'earlier', whole: c };
   if (/\?/.test(c.full) && !/^\s*(?:hi|hello|hey)?[^a-z]*(?:please )?(?:can|could|would|will) (?:you|u|someone|anyone)\b/.test(c.full)) return { reason: 'question', whole: c };
-  if (CORRECTION.test(c.next) || (CORRECTION.test(c.full) && !CORRECTION.test(c.full.slice(0, span.start - c.sentence.start + 1)))) return { reason: 'correction', whole: c.sentence };
+  if (CORRECTION.test(c.next)) return { reason: 'correction', whole: c.both };
+  if (CORRECTION.test(c.full) && !CORRECTION.test(c.full.slice(0, span.start - c.sentence.start + 1))) return { reason: 'correction', whole: c.sentence };
   if (REFUSAL.test(c.words)) return { side: 'out', whole: c };
   if (NEGATIVE.test(c.words) && !/\bno (?:rush|hurry)\b/.test(c.words)) return { reason: 'negative', whole: c };
   if (isVague(q)) return { reason: 'vague' };
@@ -188,6 +189,10 @@ export function findPhrases(text) {
       if (f.topic === 'deliverable' && found.some(x => x.topic === 'deliverable')) break;
       add(f.topic, f.name, m.index, m.index + m[0].length);
     }
+  }
+  for (const s of sentences(text)) {                               // "same as we discussed"
+    const body = t.slice(s.start, s.end), span = trim(text, s.start, s.end);
+    if (EARLIER.test(body) && !found.some(f => overlaps(f, span))) found.push({ ...span, topic: /layout|design|look|colou?r|style/.test(body) ? 'look' : 'features', reason: 'earlier' });
   }
   // "Home, menu and contact pages" names pages. It does not say whether they are separate.
   for (const p of found.filter(f => f.topic === 'page_list' && f.side === 'in')) {
@@ -306,7 +311,7 @@ export function standing({ text, type, items, answers }) {
     let partial = false, done;
     if (d.id === 'features' && type === 'website') {
       const keys = [...new Set(open.map(keyOf))].filter(k => !settled(answers[k]));
-      const any = sure.length || Object.keys(answers).some(k => k.startsWith('features') && settled(answers[k]));
+      const any = sure.some(i => i.side === 'in') || Object.keys(answers).some(k => k.startsWith('features') && settled(answers[k]));
       done = !keys.length && !!any;
       (keys.length ? keys : done ? [] : ['features']).forEach(k => questions.push({ key: k, d, items: open.filter(i => keyOf(i) === k) }));
     } else {
