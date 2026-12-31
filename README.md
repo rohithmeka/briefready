@@ -34,9 +34,9 @@ Import the repository in Vercel, add `GEMINI_API_KEY` under Environment Variable
 1. **Paste.** The message stays in your browser.
 2. **Preview.** Phone numbers, emails and links are masked. Passwords, keys and card numbers must be removed. You can hide any other word.
 3. **Find.** Gemini marks phrases and gives each one a stance: wanted, refused, conditional, later or unsure. It never writes the brief.
-4. **Check.** Code confirms that each phrase is really in the message, then looks for warning words. **Confirmed needs both to agree.** Anything else is Unclear.
+4. **Check.** Code confirms that each phrase is really in the message, then checks that it is plainly asked for ("add a gallery"), with no warning word. **Confirmed needs the AI and the code to agree.** Anything else is Unclear.
 5. **Compare.** Code goes through eleven decisions and ranks the open ones with a visible score.
-6. **Answer.** Client replies go through the same checks. The brief is Ready only when all eleven decisions have an outcome the client agreed to.
+6. **Answer.** Client replies go through the same checks. The brief is Ready only when all eleven decisions have an outcome the client agreed to. Budget, approval or care can be marked "Not needed", but only with the client's OK.
 
 If the AI is off or fails, the basic review runs in the browser. The word check is then the first yes, and you give the second.
 
@@ -46,13 +46,14 @@ If the AI is off or fails, the basic review runs in the browser. The word check 
 | `public/app.js` | The page |
 | `api/review.js` | The only server code. Calls Gemini, saves nothing |
 | `server.js` | Runs the site on your computer. Vercel does not use it |
-| `tests/` | Automatic tests, 30 labelled messages and 10 mixed Hindi and English messages |
+| `tests/` | Automatic tests, 30 labelled messages, 10 mixed Hindi and English messages, and 111 attack sentences |
+| `docs/USER_TEST.md` | The sheet for testing with real people |
 | `scripts/evaluate.js` | Scores the labelled messages |
 
 ## Test it
 
 ```
-npm test                    21 automatic tests
+npm test                    25 automatic tests
 npm run evaluate tune       20 messages used while building
 npm run evaluate unseen     10 messages kept aside until the rules were finished
 npm run evaluate mixed      10 mixed Hindi and English messages
@@ -63,7 +64,8 @@ With a key set, `evaluate` also scores the full AI review and compares it with t
 ## Known limits
 
 - Word lists miss unusual wording. In the first run on unseen messages, the word check found 86% of the stated points, below the 90% target.
-- A phrase can be firm and still be about something else. In "registrations open 1 Feb", the word check alone reads the date as the deadline. The second yes is there to catch this.
+- Cruel wording can still fool the code if the AI is wrong at the same moment. In the last fresh batch of 25 attack sentences, 16 got through on the first run. They are fixed, but new ones will exist.
+- The strict rule means some real requests stay Unclear and cost one extra question. That is the intended trade.
 - The labels for the test messages were written by the same author as the rules.
 - If someone records an answer the client never gave, the app cannot tell. It only shows how the answer arrived, such as WhatsApp or phone.
 - Mixed Hindi and English works in Roman letters only.

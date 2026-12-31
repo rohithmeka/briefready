@@ -15,7 +15,10 @@ test('bakery example gives 3 confirmed, 5 unclear, 7 missing, as in the plan', (
   const s = R.standing({ text: BAKERY, type: 'website', items: R.review(BAKERY, bakeryAI), answers: {} });
   assert.deepEqual(s.counts, { confirmed: 3, unclear: 5, missing: 7 });
   assert.deepEqual(s.questions.slice(0, 5).map(q => q.score), [6, 5, 4, 4, 3]);
-  assert.match(s.questions[0].q, /order/); assert.match(s.questions[1].q, /only pages.*blog/);
+  assert.deepEqual(s.questions.slice(0, 5).map(q => q.q), [
+    'When someone wants to order, should they message you, pay on the website, or something else?',
+    'Are Home, menu and contact the only pages in this job, or should it include others, such as the blog?',
+    'You said “ASAP”. What date do you need it live?', 'What must be working for you to call it finished?', 'Who will write the text for the pages?']);
 });
 
 test('scores match page 8 of the plan', () => {
@@ -113,6 +116,13 @@ test('plain requests are still confirmed', () => {
 
 test('dates must be real, exact and not past', () => {
   for (const [t, want] of [['15 January', ''], ['20/02/2027', ''], ['Feb 28 2027', ''], ['31/02/2027', 'nodate'], ['32 January', 'nodate'], ['5 March 2020', 'past'], ['03/04/2027', 'dayfirst'], ['soon', 'date']]) assert.equal(R.dateProblem(t), want, t);
+});
+
+test('"not needed" settles a decision only after the client agrees', () => {
+  const answers = { care: { kind: 'builder', none: true, text: 'Not needed for this job', ok: false } };
+  const care = () => R.standing({ text: 'x', type: 'website', items: [], answers }).decisions.find(d => d.id === 'care');
+  assert.equal(care().done, false); assert.equal(care().status, 'Waiting for the client’s OK');
+  answers.care.ok = true; assert.equal(care().done, true); assert.equal(care().status, 'Not needed');
 });
 
 test('private details are found, and masking keeps positions', () => {

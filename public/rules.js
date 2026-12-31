@@ -58,8 +58,8 @@ const REFUSAL = /\b(?:do not|don't|dont|does not|doesn't|won't|will not) (?:want
 const NEGATIVE = /n't\b|\b(?:dont|not|never|no|nahi|nahin|nhi|mat)\b/;
 const CHOICE = /\bor\b|\d\s?(?:-|to)\s?\d+ (?:pages|weeks|days)|\/\s?or\b/;
 // Wording that is not a plain yes: wishes, talk, the past, other people's sites, removal, "after" and "around".
-const NOT_YES = /\bwould(?: be|n't| love to discuss)|\blet(?:'s| us| me) (?!know)|\b(?:discuss|talk|decide|deciding|think|thinking|thought|consider|wonder|doubt|hate|dislike|against|forget|hold off|leave|remove|scrap|drop|cancel|avoid|skip|stop|stopped|waste|hardly|barely|nobody|neither|nor|either|instead|rather|once|tbd|tbc|competitors?|used to|had|was|were|did|didn't|previous(?:ly)?|roughly|approx\w*|along the lines)\b|\btoo (?:expensive|early|late|costly|much|soon)\b|\b(?:last|old|other|another) (?:site|website|developer|time|year|one)\b|\bin (?:the )?future\b|\bphase (?:2|3|two|three)\b|\bnext (?:year|phase|time)\b|\bwhen (?!people|someone|customers|visitors|users|they|parents|students)|\brehne do\b|\bzaroorat\b|\bdekhenge\b|\babhi nah/;
-const TAKE_BACK = /^\s*(?:no|nahi|nahin|sorry|wait),|^\s*no wait\b|^\s*(?:leave|forget|cancel|scrap|remove|drop|skip) (?:it|that|this)\b|\brehne do\b/;
+const NOT_YES = /\bwould(?: be|n't| love to discuss)|\blet(?:'s| us| me) (?!know)|\b(?:discuss|talk|decide|deciding|think|thinking|thought|consider|wonder|doubt|hate|dislike|against|forget|hold off|leave|remove|scrap|drop|cancel|avoid|skip|stop|stopped|waste|hardly|barely|nobody|neither|nor|either|instead|rather|once|tbd|tbc|competitors?|used to|wish ?list|rejected|examples?|at some point|says|told|tha|we will see|we'll see|other business|like we|as much as|had|was|were|did|didn't|previous(?:ly)?|roughly|approx\w*|along the lines)\b|\btoo (?:expensive|early|late|costly|much|soon)\b|\b(?:last|old|other|another) (?:site|website|developer|time|year|one)\b|\bin (?:the )?future\b|\bphase (?:2|3|two|three)\b|\bnext (?:year|phase|time)\b|\bwhen (?!people|someone|customers|visitors|users|they|parents|students)|\brehne do\b|\bzaroorat\b|\bdekhenge\b|\babhi nah/;
+const TAKE_BACK = /^\s*(?:that|this|it) was\b|^\s*(?:no|nahi|nahin|sorry|wait),|^\s*no wait\b|^\s*(?:leave|forget|cancel|scrap|remove|drop|skip) (?:it|that|this)\b|\brehne do\b/;
 // Wording that plainly asks for something. It must stand directly before the phrase ("add a gallery"), or directly after it ("gallery chahiye").
 const ASKS_BEFORE = /(?:\b(?:needs?|want|add|includ(?:e|es|ing)|build|create|make|design|develop|set ?up|put|show|display|requires?|looking for|would like|please|(?:should|must|to|will) have|fill(?: out| up)?|ke liye|use|follow|match|do|pages are|must|should|mujhe|ek)|'d like)$/;
 const ASKS_AFTER = /^(?: (?:pages?|site|website|bhi))?,? (?:chahiye|chaiye|banao|bana do|banana hai|banani hai|banwana|daal|lagao|is a must|(?:is|are) (?:required|needed|necessary|a must)|should be (?:there|included)|please)\b/;
@@ -183,6 +183,7 @@ export function meaning(text, span, topic) {
   if (/n't\b|\bnot\b/.test(c.before) && !/\bnot (?:needed|required|necessary)\b/.test(c.before)) return { reason: 'negative', whole: c };
   const said = topic === 'done' ? c.words.replace(/\b(?:when|once)\b/, '') : c.words;
   if (/^\s*(?:do|does|should|is|are|shall) (?:we|i|it|there|you)\b/.test(c.full)) return { reason: 'question', whole: c };
+  if (/\bbut (?!no |not (?!in\b|for\b)|without|customers|people|visitors|lekin)/.test(c.full.slice(Math.max(0, span.end - c.sentence.start))) && topic === 'features') return { reason: 'hedge', whole: c.sentence };
   if (/^-(?:free|less)\b/.test(clean(text.slice(span.end, span.end + 6)))) return { reason: 'negative' };
   if (NOT_YES.test(said) || /\b(?:against|hate|dislike|drop|scrap|skip|remove|forget|cancel|discuss|decide|leave) (?:it|that|this|them)\b/.test(c.full)) return { reason: 'hedge', whole: c };
   if (isVague(q)) return { reason: 'vague' };
@@ -192,9 +193,9 @@ export function meaning(text, span, topic) {
     if (problem) return { reason: problem };
     if (/\b(?:after|around|about|not before)\b/.test(c.partWords)) return { reason: 'date' };
   }
+  if (topic === 'features' && FEATURES.some(([, re, wide]) => wide && new RegExp(re).test(q)) && !METHOD.test(near(c.partWords, q))) return { reason: 'wide' };
   if (!plainlyAsked(c, q, topic)) return { reason: 'plain' };
   if (topic === 'budget' && /\b(?:around|about)\b/.test(q)) return { reason: 'vague' };
-  if (topic === 'features' && FEATURES.some(([, re, wide]) => wide && new RegExp(re).test(q)) && !METHOD.test(near(c.partWords, q))) return { reason: 'wide' };
   return { side: 'in' };
 }
 
@@ -213,11 +214,12 @@ function plainlyAsked(c, q, topic) {
   if (topic === 'features' && METHOD.test(c.partWords) && VISITORS.test(c.words.slice(0, at)) && /\b(?:order|book|pay|log|donat)/.test(q)) return true;
   // Take away small words and other listed items, then see whether a request word is left touching the phrase.
   let before = c.words.slice(0, at);
+  if (topic === 'page_list' && /\bpages\s*:\s*$/.test(before)) return true;      // "three pages: Home, ..."
   for (const [, re] of FEATURES) before = before.replace(new RegExp(re, 'g'), ' ');
   const small = new RegExp(`(?:[\\s,:&*-]|\\b(?:a|an|the|our|my|some|also|us|it|in|be|and|aur|new|small|big|good|proper|clear|full|own|photo|online|modern|simple|nice|professional|basic|beautiful|only|just|sirf|teen|pages?|looking|separate|${NUM}|${PAGE}|${COLOUR})\\b)+$`);
   before = before.replace(small, '');
   if (/\bwith$/.test(before)) return /\b(?:needs?|want|build|create|make|design|develop|looking for|like|please)\b/.test(before) || /^\W*(?:\w+ )?(?:web ?site|site|app|logo|landing page)\b/.test(before);
-  return ASKS_BEFORE.test(before);
+  return ASKS_BEFORE.test(before) && !/\b(?:other|some|most|many) \w+ want$/.test(before);
 }
 
 // '' when the date is a real day that has not passed. today can be fixed by tests.
@@ -368,7 +370,8 @@ const settlesText = q => /\b(text|content|copy|wording|writing|articles|everythi
 const hasRounds = q => new RegExp(`\\b(?:${NUM}|no|unlimited|any number of) (?:rounds?|revisions?|changes)|no limit`).test(clean(q));
 const isClosed = (text, i) => /\b(only|just|exactly|sirf|no other|nothing else)\b/.test(clauseAt(text, i.start).words);
 
-// state: { text, type, items, answers }   answers[key]: { kind: 'client' | 'builder', text, source, ok }
+// state: { text, type, items, answers }   answers[key]: { kind: 'client' | 'builder', text, source, ok, none }
+// none: the builder suggests this decision is not needed for the job. It still needs the client's OK.
 export function standing({ text, type, items, answers }) {
   const list = TEMPLATES[type], known = new Set(list.map(d => d.id));
   const home = i => {                                            // the decision a phrase belongs to
@@ -404,7 +407,8 @@ export function standing({ text, type, items, answers }) {
       if (!done) questions.push({ key: d.id, d, items: open });
     }
     const a = answers[d.id];
-    return { ...d, done, sure, open, partial, waiting: !!a && !settled(a), missing: !done && (!open.length || partial) && !a };
+    const status = done ? (a?.none ? 'Not needed' : 'Agreed') : a ? (a.text ? 'Waiting for the client’s OK' : 'Left to you') : 'Needs an answer';
+    return { ...d, done, status, sure, open, partial, waiting: !!a && !settled(a), missing: !done && (!open.length || partial) && !a };
   });
 
   const isOpen = id => decisions.some(d => d.id === id && !d.done);
@@ -435,7 +439,7 @@ function ask({ key, d, items }, names, type) {
   if (!i) return { ...base, q: d.ask };
   if (i.clash) return { ...base, a: i.quote, b: i.clash, pick: [i.quote, i.clash], q: `You said “${i.quote}” and also “${i.clash}”. Which one is right?` };
   if (i.reason === 'earlier') return { a: '', b: '', pick: [], q: said(i) + 'Can you send me that detail again?' };
-  if (pair && ['wide', 'single', 'missed', 'ai', 'lowered', 'edited'].includes(i.reason)) return { ...base, q: pair[0] };
+  if (pair && ['wide', 'plain', 'single', 'missed', 'ai', 'lowered', 'edited'].includes(i.reason)) return { ...base, q: pair[0] };
   if (d.id === 'look' || i.topic === 'look') return { ...base, q: said(i) + (type === 'website' ? 'Can you show me a website you like, or should I follow your logo?' : 'Can you show me an example you like?') };
   if (d.id === 'features' || i.topic === 'features') return { a: 'Yes, include it', b: 'No, leave it out', pick: ['Yes, include it', 'No, leave it out'], q: said(i) + (i.reason === 'condition' ? 'What should I plan for in this job?' : 'Is that part of this job, or not?') };
   if (d.id === 'structure') return { ...base, q: d.ask };

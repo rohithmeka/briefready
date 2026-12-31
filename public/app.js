@@ -109,25 +109,26 @@ function questionsView(st) {
     const a = S.answers[q.key], open = d => R.TEMPLATES[S.type].find(x => x.id === d)?.title.toLowerCase();
     const affects = q.d.changes.filter(c => st.decisions.some(d => d.id === c && !d.done));
     const clean = q.items.filter(i => i.firm);
-    if (a?.kind === 'builder') return `<div class="question"><h3>${n}. ${esc(q.d.title)}: the client left this to you</h3><p class="small grey">“You decide” is permission, not a decision. Write your choice, then get the client’s OK.</p>
+    if (a?.kind === 'builder') return `<div class="question"><h3>${n}. ${esc(q.d.title)}: ${a.none ? 'you suggest leaving this out' : 'the client left this to you'}</h3><p class="small grey">${a.none ? 'It counts once the client agrees that this job does not need it.' : '“You decide” is permission, not a decision. Write your choice, then get the client’s OK.'}</p>
       <div class="row"><input type="text" id="c-${q.key}" data-draft="${q.key}" aria-label="Your choice" value="${esc(S.drafts[q.key] ?? a.text)}" placeholder="For example: no care after launch"><button data-do="choice" data-k="${q.key}">${a.text ? 'Change my choice' : 'Save my choice'}</button>
-      ${a.text ? `<button class="main" data-do="agreed" data-k="${q.key}">The client said OK</button>` : ''}<button class="plain" data-do="clear" data-k="${q.key}">Undo</button></div>${a.text ? '<p class="small"><b class="tag lu">Waiting for the client’s OK</b></p>' : ''}${err(q.key)}</div>`;
+      ${a.text ? `<button class="main" data-do="agreed" data-k="${q.key}">The client said OK</button>` : ''}<button class="plain" data-do="clear" data-k="${q.key}">Undo</button></div>${a.text ? '<p class="small" style="margin-top:8px"><b class="tag lu">Waiting for the client’s OK</b></p>' : ''}${err(q.key)}</div>`;
     return `<div class="question"><h3>${n}. ${esc(q.q)}</h3>
       <p class="small grey">${q.d.title}${S.type === 'website' ? `. Score ${q.score}: ${q.d.split} for how far apart the results are${affects.length ? `, plus ${Math.min(3, affects.length)} because it can change ${affects.map(open).join(', ')}` : ''}` : ''}</p>
       ${clean.length ? `<div class="row"><span class="small">The message already says this. Did the client clearly mean it?</span>${clean.map(i => `<button class="sm" data-do="confirm" data-k="${i.id}">Confirm “${esc(i.quote)}”</button>`).join('')}</div>` : ''}
       ${q.a ? `<div class="row"><span class="small">Possible readings:</span>${[q.a, q.b].map(v => q.pick.includes(v) ? `<button class="sm opt" data-do="option" data-k="${q.key}" data-v="${esc(v)}">${esc(v)}</button>` : `<span class="small grey">${esc(v)}${v === q.a && !q.pick.length ? ', or' : ''}</span>`).join('')}</div>` : ''}
-      <div class="row"><input type="text" id="a-${q.key}" data-draft="${q.key}" aria-label="What the client said" value="${esc(S.drafts[q.key])}" placeholder="Neither? Write what the client said"><button data-do="answer" data-k="${q.key}">Save answer</button><button class="plain" data-do="decide" data-k="${q.key}">Client said “you decide”</button></div>${err(q.key)}</div>`;
+      <div class="row"><input type="text" id="a-${q.key}" data-draft="${q.key}" aria-label="What the client said" value="${esc(S.drafts[q.key])}" placeholder="Neither? Write what the client said"><button data-do="answer" data-k="${q.key}">Save answer</button><button class="plain" data-do="decide" data-k="${q.key}">Client said “you decide”</button>${!['budget', 'approval', 'care'].includes(q.d.id) || S.type !== 'website' ? '' : `<button class="plain" data-do="none" data-k="${q.key}">Not needed for this job</button>`}</div>${err(q.key)}</div>`;
   };
-  const done = Object.entries(S.answers).filter(([, a]) => a.kind === 'client' || a.ok);
+  const done = Object.entries(S.answers).filter(([, a]) => a.kind === 'client' || a.ok), pending = Object.values(S.answers).filter(a => a.kind === 'builder' && a.text && !a.ok).length;
   return `<h2 id="h" tabindex="-1">${st.questions.length ? 'Ask the client' : 'No questions left'}</h2>
-  ${st.questions.length ? `<div class="row"><button class="main" data-do="copyq">Copy ${st.questions.length > 5 && !S.all ? 'these five questions' : 'these questions'}</button><label>Answers came by <select id="source" data-change="source">${SOURCES.map(s => `<option ${s === S.source ? 'selected' : ''}>${s}</option>`).join('')}</select></label></div>
+  ${st.questions.length ? `<div class="row"><button class="main" data-do="copyq">Copy ${st.questions.length > 5 && !S.all ? 'these five questions' : 'these questions'}</button><label>Answers came by <select id="source" data-change="source">${SOURCES.map(s => `<option ${s === S.source ? 'selected' : ''}>${s}</option>`).join('')}</select></label>${pending > 1 ? `<button data-do="agreedall">The client said OK to all ${pending} suggestions</button>` : ''}</div>
   <details class="box" ${S.reply || S.matches ? 'open' : ''}><summary><b>Paste the client’s whole reply</b></summary><div class="stack" style="margin-top:12px"><textarea id="reply" rows="4" aria-label="The client’s reply" maxlength="${MAX}">${esc(S.reply)}</textarea>
     <div class="row"><button data-do="match">Match to questions</button>${S.text === SAMPLES.bakery[1] ? '<button class="sm" data-do="samplereply">Use a sample reply</button>' : ''}</div>${err('reply')}${S.matches ? matchList(st) : ''}</div></details>
   ${shown.map((q, i) => card(q, i + 1)).join('')}${st.questions.length > 5 ? `<button data-do="all">${S.all ? 'Show only the first five' : `Show all ${st.questions.length}`}</button>` : ''}` : '<p>Every open point has an answer. Go to the brief to check and copy it.</p>'}
+  <details class="box"><summary><b>All ${st.decisions.length} decisions</b></summary><table style="margin-top:10px"><tr><th>Decision</th><th>Status</th></tr>${st.decisions.map(d => `<tr><td>${d.title}</td><td>${d.done ? `<b>${d.status}</b>` : d.status}</td></tr>`).join('')}</table></details>
   ${done.length ? `<h3>Answers so far</h3>${done.map(([k, a]) => `<div class="item" style="grid-template-columns:150px 1fr auto"><b>${title(k.split(':')[0])}</b><div><q class="q">${esc(a.text)}</q><p class="small grey">${esc(sourceOf(a))}</p></div><button class="sm" data-do="clear" data-k="${k}">Change</button></div>`).join('')}` : ''}`;
 }
 const err = k => S.errors[k] ? `<p class="error" role="alert" style="margin-top:8px">${esc(S.errors[k])}</p>` : '';
-const sourceOf = a => a.kind === 'builder' ? `Builder’s choice, agreed by the client, by ${a.source}` : `Client, by ${a.source}`;
+const sourceOf = a => a.kind === 'builder' ? `${a.none ? 'Not needed' : 'Builder’s choice'}, agreed by the client, by ${a.source}` : `Client, by ${a.source}`;
 const matchList = st => `<p>Check each match before saving.</p>${S.matches.map((m, i) => `<div class="item" style="grid-template-columns:1fr auto"><div><q class="q">${esc(m.quote)}</q>${m.problem ? `<p class="small" style="color:#8A3D00">${esc(m.problem)}</p>` : ''}</div><select aria-label="Answers which question" data-change="match" data-i="${i}" id="match-${i}"><option value="">Do not use</option>${st.questions.map(q => `<option value="${q.key}" ${q.key === m.key ? 'selected' : ''}>${esc(q.key.includes(':') ? q.d.title + ': ' + (q.items[0]?.quote || '').slice(0, 24) : q.d.title)}</option>`).join('')}</select></div>`).join('')}<button class="main" data-do="savematches">Save these answers</button>`;
 
 // ---------- Two builders ----------
@@ -139,6 +140,7 @@ function twoSites(st) {
   const names = (st.names.length ? st.names : fromAnswer.filter(n => !/\d|only|page/i.test(n))).map(n => n[0].toUpperCase() + n.slice(1));
   const a = names.length ? [...names] : ['Home'], b = names.length ? [...names] : ['Home', 'About', 'Services', 'Contact'];
   if (listed && !names.length) { b.length = 0; b.push(...a); }
+  if (listed && names.length) for (const n of R.pagesIn(listed)) if (!names.some(x => R.clean(x) === n)) { const t = n[0].toUpperCase() + n.slice(1); a.push(t); b.push(t); }
   const buttonA = [], buttonB = [], own = [];
   const topics = new Set(S.items.filter(i => i.topic === 'features' && i.side !== 'out').map(i => i.name));
   for (const t of topics) {
@@ -177,7 +179,7 @@ function sitesView(st) {
   <div class="sites"><div><h3>Builder A: ${count(t.a)}</h3>${drawSite(t.a, t.buttonA, t.one, [])}</div><div class="eq" role="img" aria-label="${st.ready ? 'the same' : 'different'}">${st.ready ? '=' : '≠'}</div><div><h3>Builder B: ${count(t.b)}</h3>${drawSite(t.b, t.buttonB, t.one, t.b.filter(p => !t.a.includes(p)))}</div></div>
   ${t.own.length ? `<p class="note">Cannot be drawn, so here are the client’s own words: ${t.own.map(o => `<q class="q">${esc(o)}</q>`).join(', ')}</p>` : ''}
   ${open.length ? `<h3>What could still differ</h3><div class="scroll"><table><tr><th>Decision</th><th>Builder A may think</th><th>Builder B may think</th><th class="num">Score</th></tr>${open.map(d => `<tr><td><b>${d.title}</b></td><td>${d.a}</td><td>${d.b}</td><td class="num">${d.score}</td></tr>`).join('')}</table></div>
-  <details><summary>How the score works</summary><p class="small" style="margin-top:8px">Points for how far apart the two results are (1 to 3), plus one for each open decision it could change, up to 3. These numbers were set by hand as a rule of thumb. They are not a proven measure.</p><ul class="small">${st.decisions.map(d => `<li><b>${d.title}:</b> ${d.reason}</li>`).join('')}</ul></details><button data-do="view" data-k="questions">Go to the questions</button>` : ''}`;
+  <details><summary>How the score works</summary><p class="small" style="margin-top:8px">Points for how far apart the two results are (1 to 3), plus one for each open decision it could change, up to 3. Every link counts the same, because there is no evidence yet for weighting them. The numbers were set by hand as a rule of thumb. They are not a proven measure.</p><ul class="small">${st.decisions.map(d => `<li><b>${d.title}:</b> ${d.reason}</li>`).join('')}</ul></details><button data-do="view" data-k="questions">Go to the questions</button>` : ''}`;
 }
 
 // ---------- Brief ----------
@@ -224,8 +226,8 @@ function briefText(st) {
   const out = [`PROJECT BRIEF (${st.ready ? 'ready' : st.core && S.type === 'website' ? 'core settled, not ready' : 'draft'})`, ''];
   for (const r of briefRows(st)) {
     out.push(r.title.toUpperCase());
-    for (const l of r.lines) out.push(l.kind === 'open' ? `- To be confirmed${l.quotes.length ? ': ' + l.quotes.map(x => `“${x}”`).join(', ') : ''}${l.wait ? ` (builder suggests: ${l.wait})` : ''}` : l.kind === 'answer' ? `- ${l.about ? `“${l.about}”: ` : ''}“${l.text}” [${l.source}]` : l.kind === 'sure' ? `- “${l.text}” [Confirmed, ${l.side === 'out' ? 'not included' : 'included'}]` : `- ${l.text} [Builder’s note, not said by the client]`);
-    if (!r.lines.length) out.push('- Nothing stated');
+    for (const l of r.lines.filter(l => l.kind === 'open' || l.text.trim())) out.push(l.kind === 'open' ? `- To be confirmed${l.quotes.length ? ': ' + l.quotes.map(x => `“${x}”`).join(', ') : ''}${l.wait ? ` (builder suggests: ${l.wait})` : ''}` : l.kind === 'answer' ? `- ${l.about ? `“${l.about}”: ` : ''}“${l.text}” [${l.source}]` : l.kind === 'sure' ? `- “${l.text}” [Confirmed, ${l.side === 'out' ? 'not included' : 'included'}]` : `- ${l.text} [Builder’s note, not said by the client]`);
+    if (!r.lines.some(l => l.kind === 'open' || l.text.trim())) out.push('- Nothing stated');
     out.push('');
   }
   const list = checklist(st);
@@ -293,7 +295,7 @@ const actions = {
     draw();
   },
   all() { S.all = !S.all; draw(); },
-  copyq() { const st = now(), l = S.all ? st.questions : st.questions.slice(0, 5); copy(`Hi! Before I start, could you help me with ${l.length === 1 ? 'one question' : `these ${l.length} questions`}?\n\n${l.map((q, i) => `${i + 1}. ${S.answers[q.key]?.text ? `You left “${q.d.title.toLowerCase()}” to me. I suggest: ${S.answers[q.key].text}. Is that OK?` : q.q}`).join('\n')}\n\nIf none of these fits, tell me in your own words.`, 'Questions copied'); },
+  copyq() { const st = now(), l = S.all ? st.questions : st.questions.slice(0, 5); copy(`Hi! Before I start, could you help me with ${l.length === 1 ? 'one question' : `these ${l.length} questions`}?\n\n${l.map((q, i) => `${i + 1}. ${S.answers[q.key]?.text ? `${q.d.title}: ${S.answers[q.key].none ? 'I suggest we leave it out of this job' : 'I suggest: ' + S.answers[q.key].text}. Is that OK?` : q.q}`).join('\n')}\n\nIf none of these fits, tell me in your own words.`, 'Questions copied'); },
   option(e) { const before = now(); save(e.k, 'Client chose: ' + e.v); draw('#h'); progress(before); },
   answer(e) {
     const text = $('#a-' + CSS.escape(e.k)).value.trim(), problem = R.checkAnswer(decision(e.k), text, now().names), before = now();
@@ -303,6 +305,8 @@ const actions = {
     draw(); progress(before);
   },
   decide(e) { save(e.k, '', 'builder'); draw('#c-' + CSS.escape(e.k)); },
+  none(e) { save(e.k, 'Not needed for this job', 'builder'); S.answers[e.k].none = true; draw(); say('Saved. Now ask the client to agree'); },
+  agreedall() { const before = now(); for (const a of Object.values(S.answers)) if (a.kind === 'builder' && a.text && !a.ok) Object.assign(a, { ok: true, source: S.source }); draw('#h'); progress(before); },
   choice(e) { const t = $('#c-' + CSS.escape(e.k)).value.trim(); if (t.length < 2) S.errors[e.k] = 'Write what you will do.'; else { save(e.k, t, 'builder'); say('Saved. Now ask the client to agree'); } draw(); },
   agreed(e) { const before = now(); Object.assign(S.answers[e.k], { ok: true, source: S.source }); draw('#h'); progress(before); },
   clear(e) { delete S.answers[e.k]; delete S.drafts[e.k]; delete S.errors[e.k]; draw('#h'); },
