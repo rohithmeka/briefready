@@ -151,7 +151,7 @@ const reasons = {
   hedge: 'Not a firm yes', earlier: 'Points to something that is not in this message',
   question: 'Asked as a question', negative: 'Has a “not” that is not a plain refusal',
   correction: 'The next sentence may correct this', vague: 'Can mean different things to different people',
-  choice: 'Names a choice, not a decision', wide: 'There is more than one normal way to build this',
+  choice: 'Names a choice, not a decision', pages: 'Separate pages, or sections of one page?', wide: 'There is more than one normal way to build this',
   date: 'No exact date', clash: 'Clashes with another phrase', ai: 'The AI was not sure the client firmly wants this',
   single: 'Passed the word check. Needs a second yes', missed: 'The AI did not mark this. Needs a second yes', lowered: 'You marked this as not firm', edited: 'You reworded this in the brief, so it is a builder’s note now',
 };
@@ -207,7 +207,7 @@ export function findPhrases(text) {
   // "Home, menu and contact pages" names pages. It does not say whether they are separate.
   for (const p of found.filter(f => f.topic === 'page_list' && f.side === 'in')) {
     const m = t.slice(p.end).match(/^ pages\b/);
-    if (m && !found.some(f => f.topic === 'structure')) found.push({ start: p.end + 1, end: p.end + 6, topic: 'structure', reason: 'choice' });
+    if (m && !found.some(f => f.topic === 'structure')) found.push({ start: p.end + 1, end: p.end + 6, topic: 'structure', reason: 'pages' });
   }
   for (const [topic, re] of VAGUE) for (const m of t.matchAll(re)) {
     const span = trim(text, m.index, m.index + m[0].length);

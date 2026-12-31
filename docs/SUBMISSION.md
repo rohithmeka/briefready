@@ -1,0 +1,62 @@
+# Final round submission: BriefReady, team amaravanimeka
+
+## 1. Project link
+To be added after deployment.
+
+## 2. Repository
+https://github.com/rohithmeka/briefready
+
+## 3. Product PDF
+docs/BriefReady_Final.pdf
+
+## 4. Features
+All of these work now.
+- Paste a request, or try one of three examples
+- Preview of exactly what is sent to the AI, with automatic masking and any word hideable
+- Passwords, keys and card numbers must be removed before a review
+- AI review, and a basic review that sends nothing
+- Confirmed (Included or Not included), Unclear and Missing, each with the client's words
+- Click a phrase to see it in the original message
+- Clash finder for dates, budgets, page counts, and yes against no
+- Eleven website decisions with a visible score
+- Up to five ranked questions, copied in one click
+- Drawing of two websites that both fit the message
+- Client answers one by one, or by pasting a whole reply
+- "Neither" answers in the client's own words
+- "You decide" needs a written choice and the client's OK
+- Core settled and Ready
+- Editable brief: a reworded line becomes a builder's note and opens the point again
+- Checklist, copy, and print or save as PDF
+- Mixed Hindi and English in Roman letters
+- Basic review for logos, apps and other projects
+
+## 5. Architecture and implementation
+A plain HTML, CSS and JavaScript page and one serverless function. The function sends the masked message to Gemini and gets back phrases, topics and stances as fixed JSON. It saves and logs no messages. All decisions are made in `public/rules.js`: does the phrase exist in the message, is the wording firm, does another phrase disagree. The AI's reply is never shown to the user. The app only uses it to find positions in the original text, and copies from there. If Gemini fails, the same rules run alone. No database, login, framework or installed package.
+
+## 6. What changed from the proposal
+1. **Three rounds became two.** Client answers, the clash finder and mixed Hindi and English were planned for Round 3. They are built.
+2. **Vague words affect only themselves.** The plan said any warning word in a clause blocks everything in it. Then "modern website for our bakery, ASAP" could never confirm "website for our bakery". Now "maybe", "if" and "not" affect the clause, while "modern" and "ASAP" affect only themselves. The next sentence matters only if it corrects something, such as "Actually, only staff".
+3. **The basic review confirms nothing by itself.** Without the AI there is only one check, so the user must give the second yes.
+4. **Some readings can no longer be clicked as answers.** While testing, one vague line reached Ready by choosing "only the pages named" when no page was named. Choices that settle nothing now need the client's own words.
+5. **A refusal covers only its own part of a run-on message.** Before this, "login not required" at the end refused the whole message.
+
+## 7. Testing
+- 21 automatic tests, all passing.
+- A 34-check walk through the site in a real browser: empty and junk input, 4,000 characters, passwords, double clicks, AI down, slow or sending nonsense, a 375-pixel phone screen, and keyboard only. All passing, using a stand-in for Gemini.
+- 30 labelled messages and 10 mixed-language messages, labelled before any run. Word check only:
+
+| Set | Open phrases wrongly Confirmed | Firm points Confirmed | Stated points found |
+|---|---|---|---|
+| 10 unseen, first run | 0 of 11 | 23 of 24 | 30 of 35 (86%, target 90%) |
+| 10 unseen, after fixes | 0 of 11 | 24 of 24 | 35 of 35 |
+| 10 mixed Hindi and English, first run | 0 of 10 | 18 of 18 | 26 of 28 |
+| 20 used while building | 0 of 24 | 45 of 45 | 69 of 69 |
+
+After the fixes, the unseen messages are no longer unseen, so the first run is the fair result.
+
+**Not done yet:** results with the real Gemini, the comparison with a plain prompt, a second person's labels, and user tests with freelancers.
+
+## 8. Roadmap: the next three things
+1. **A link for the client.** They open it, see the two websites and tap the one they meant. Why: today the freelancer copies answers by hand, and could record one the client never gave. Needs: a small database and links that expire. Finished when: an answer in the brief comes from the client's own tap.
+2. **A logo template.** Why: logo requests are common and only get five general questions today. Needs: about eight decisions such as file formats, versions and rounds, written with two working designers. Finished when: a logo brief can be marked Ready.
+3. **"Is this new?" check.** Paste a later message and see which requests are outside the agreed brief. Why: extra unpaid work often starts after the brief is agreed. Needs: comparing new phrases with settled decisions, using the same rules. Finished when: planted extra requests in 20 follow-up messages are all flagged.
