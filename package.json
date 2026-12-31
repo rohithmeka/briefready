@@ -1,0 +1,13 @@
+{
+  "name": "briefready",
+  "version": "1.0.0",
+  "description": "Turns a vague project request into an honest, editable brief",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js",
+    "test": "node --test tests/",
+    "evaluate": "node --env-file-if-exists=.env scripts/evaluate.js"
+  }
+}

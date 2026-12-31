@@ -1,0 +1,398 @@
+// BriefReady rules. Plain code, no AI. Used by the page, the tests and the evaluation script.
+// The AI may only suggest phrases. Everything that decides a label is in this file.
+
+// ---------- 1. Text helpers (every change keeps the length, so positions stay correct) ----------
+export const clean = t => t
+  .replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014]/g, '-')
+  .replace(/[\u00a0\t\r]/g, ' ').replace(/[A-Z]/g, c => c.toLowerCase());
+
+const trim = (t, a, b) => {
+  while (a < b && /[\s,;:.!?"'()\-*•]/.test(t[a])) a++;
+  while (b > a && /[\s,;:.!?"'(\-]/.test(t[b - 1])) b--;
+  return { start: a, end: b };
+};
+
+export function sentences(text) {
+  const t = clean(text).replace(/\b(rs|approx|mr|mrs|dr|no)\.(?= ?\d| [a-z])/g, m => m.slice(0, -1) + ' ');
+  return [...t.matchAll(/[^.!?\n]+(?:[.!?](?=[^\s.!?])[^.!?\n]*)*[.!?]*/g)]
+    .map(m => ({ start: m.index, end: m.index + m[0].length })).filter(s => /[^\s.!?]/.test(t.slice(s.start, s.end)));
+}
+
+// Finds the exact phrase in the message. No match means the phrase is thrown away.
+export function locate(text, quote) {
+  const flat = s => clean(s).replace(/\n/g, ' ');
+  const q = flat(quote || '').replace(/^[\s"'.,;:]+|[\s"'.,;:!]+$/g, '');
+  if (q.length < 2) return null;
+  const at = flat(text).search(new RegExp('(?<![\\p{L}\\d])' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\d])', 'u'));
+  return at < 0 ? null : { start: at, end: at + q.length };
+}
+
+// ---------- 2. Private details ----------
+const luhn = d => [...d].reverse().reduce((s, c, i) => s + (i % 2 ? (c * 2 > 9 ? c * 2 - 9 : c * 2) : +c), 0) % 10 === 0;
+
+export function findPrivate(text) {
+  const out = [];
+  const add = (re, kind) => { for (const m of text.matchAll(re)) if (!out.some(o => m.index < o.end && m.index + m[0].length > o.start)) out.push({ start: m.index, end: m.index + m[0].length, kind }); };
+  for (const m of text.matchAll(/\b\d(?:[ -]?\d){12,18}\b/g)) if (luhn(m[0].replace(/\D/g, ''))) out.push({ start: m.index, end: m.index + m[0].length, kind: 'card' });
+  add(/\b(?:password|passcode|pwd|pin|otp|cvv)\b\s*(?:is|=|:|-)\s*\S+/gi, 'secret');
+  add(/\b(?:sk-|ghp_|AIza|AKIA|xox[bp]-)[\w-]{10,}/g, 'secret');
+  add(/\b(?=\w*\d)(?=\w*[a-z])(?=\w*[A-Z])\w{24,}\b/g, 'secret');
+  add(/[\w.+-]+@[\w-]+\.[\w.]+\w/g, 'email');
+  add(/\b(?:https?:\/\/|www\.)\S+/gi, 'link');
+  add(/(?<![\d₹$])\+?\d(?:[ -]?\d){9,12}(?!\d)/g, 'phone');
+  return out.sort((a, b) => a.start - b.start);
+}
+export const mustRemove = p => p.kind === 'card' || p.kind === 'secret';
+export function mask(text, spans) {
+  const a = text.split('');
+  for (const s of spans) for (let i = s.start; i < s.end; i++) if (!/\s/.test(a[i])) a[i] = '•';
+  return a.join('');
+}
+
+// ---------- 3. Warning words ----------
+const TOGETHER = /\b(if|unless|except|prefer\w*|provided|depend(?:s|ing)|agar)\b|(?:n't|\bnot|\bnever)\b.*\b(exclude|avoid|skip|without|remove|drop|not|never)\b/;
+const HEDGE = /\b(maybe|perhaps|might|possibly|probably|later|someday|eventually|ideally|hopefully|not sure|unsure|don't know|no idea|i think|i guess|thinking (?:of|about)|considering|optional|nice to have|some kind of|something like|or so|shayad|baad me(?:in)?|soch rahe|ho sake|dekhte)\b|\bcould\b(?! (?:you|u|someone|anyone)\b)|\bmay (?:be|want|need|add|also|have)\b/;
+const EARLIER = /\b(?:as|like|same|jaisa|jaise)\b.*\b(?:discussed|said|told|talked|mentioned|before|last time|earlier|bola|baat)\b|\bthe usual\b/;
+const CORRECTION = /\b(actually|scratch that|on second thought|instead|correction|ignore that|sorry,|wait,|nahi nahi)/;
+const REFUSAL = /\b(?:do not|don't|dont|does not|doesn't|won't|will not) (?:want|need|require|include|add)\b|\bno (?!problem|worries|idea|rush|hurry|doubt|later|longer|one\b)\w+|\bwithout\b|\bnot (?:needed|required|necessary|included)\b|\b(?:nahi|nahin|nhi) (?:chahiye|chaiye|karna)\b|\bmat (?:karna|dalna|daalna)\b/;
+const NEGATIVE = /n't\b|\b(?:dont|not|never|no|nahi|nahin|nhi|mat)\b/;
+const CHOICE = /\bor\b|\d\s?(?:-|to)\s?\d+ (?:pages|weeks|days)|\/\s?or\b/;
+const METHOD = /\b(whatsapp|message|call(?:ing)?|phone|e-?mail|form|cart|checkout|upi|razorpay|stripe|paypal|gpay|payment link|link|calendar|otp|google|cash|instagram)\b/;
+const DELEGATED = /\b(?:you|u|aap|builder) (?:can )?(?:decide|choose|pick)\b|\b(?:up to|upto) (?:you|u)\b|\byour (?:choice|call)\b|\bwhatever you (?:think|feel|like|want)\b|\bas you (?:like|wish)\b|\baap dekh lo\b/;
+
+const VAGUE = [
+  ['deadline', /\b(?:asap|as soon as possible|urgent(?:ly)?|soon|quick(?:ly)?|fast(?!er)(?! (?:loading|website|site))|jaldi(?: se)?|early|no rush|no hurry|whenever|anytime)\b/g],
+  ['budget', /\b(?:cheap|affordable|reasonable(?: price)?|low budget|tight budget|budget is (?:low|tight|flexible|limited|small)|not too expensive)\b/g],
+  ['look', /\b(?:something )?(?:modern|simple|nice|clean|cool|professional|premium|beautiful|attractive|fancy|minimal(?:ist)?|elegant|bold|unique|trendy|stylish|classy|user[- ]friendly|eye[- ]catching|basic|accha|achha|badhiya|sundar)(?:(?:,| and| aur|, and) (?:modern|simple|nice|clean|cool|professional|premium|beautiful|attractive|fancy|minimal|elegant|bold|unique|trendy|stylish|classy|basic))*(?: (?:sa|si|look|design|feel)\b)?/g],
+  ['features', /\b(?:etc|and so on|the usual stuff|some features|all the features|all features|everything a normal \w+ has)\b/g],
+  ['page_list', /\b(?:a few|some|several|many|couple of) pages\b/g],
+];
+const isVague = s => VAGUE.some(([, re]) => { re.lastIndex = 0; return re.test(s); });
+
+// ---------- 4. Phrase finders for the basic review ----------
+const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+const DAY = '(?:mon|tues?|wed(?:nes)?|thu(?:rs)?|fri|sat(?:ur)?|sun)(?:day)?';
+const NUM = '(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten)';
+const FIRM_DATE = `(?:(?:by|before|on|until|till) )?(?:${DAY},? )?(?:\\d{1,2}(?:st|nd|rd|th)?(?: of)? ${MONTH}|${MONTH} \\d{1,2}(?:st|nd|rd|th)?)\\b(?:,? \\d{4})?(?: tak)?|(?:by |before |on )?\\b\\d{1,2}[/-]\\d{1,2}[/-]\\d{2,4}\\b`;
+const SOFT_DATE = `(?:(?:launch|live|ready|by|before|on|next|this) )*\\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b|\\b(?:by )?(?:tomorrow|tonight|next week|this week(?:end)?|next month|this month)\\b|\\bkal tak\\b|(?:by |before )?(?:the )?end of (?:the |this |next )?(?:week|month|year|${MONTH})\\b|(?:(?:in|within|take|takes|about) )?\\b${NUM} (?:days?|weeks?|months?)\\b|\\b(?:in|by) ${MONTH}\\b|\\bbefore (?:diwali|christmas|pongal|holi|eid|new year|sankranti|the wedding|the event)\\b`;
+const COLOUR = '(?:black|white|gold(?:en)?|silver|red|blue|navy|green|yellow|orange|pink|purple|maroon|brown|grey|gray|beige|cream|teal)';
+const PAGE = '(?:home(?: ?page)?|about(?: us)?|contact(?: us)?|menu|services?|products?|gallery|portfolio|pricing|prices|faqs?|team|testimonials?|reviews|shop|blog|news|events?|courses?|classes|admissions?|projects?|careers?|locations?|booking|rooms?|work|donate|results|schedule|timetable|facilities|doctors|teachers)';
+const MATERIAL = '(?:photos?|pictures?|pics|images?|text|content|copy|wording|videos?)';
+const MONEY = '(?:₹ ?|rs\\.? ?|inr ?|\\$ ?|usd ?)\\d[\\d,]*(?:\\.\\d+)?(?: ?(?:k|lakhs?|thousand)\\b)?|\\d[\\d,]*(?:\\.\\d+)? ?(?:k|lakhs?|thousand|rupees)\\b';
+
+// Features. "wide" means the word has more than one normal way to build it.
+export const FEATURES = [
+  ['order', `(?<!in )\\b(?:place |take |accept )?(?:online )?order(?:s|ing)?\\b(?: (?:cakes?|food|online|products?|items?|flowers|books|sweets|tiffins?|(?:on|via|through|by|from) (?:whatsapp|phone|message|call)))*`, true],
+  ['booking', `\\b(?:online )?book(?:ing)?s? (?:(?:a|an|the) )?(?:appointments?|tables?|rooms?|slots?|classes|class|tickets?|online|visits?|system|form|session)s?\\b(?: online)?|\\b(?:appointments?|reservations?|online booking)\\b`, true],
+  ['payment', `\\b(?:secure )?(?:online )?payments?(?: (?:system|gateway|link|option))?\\b|\\bpay (?:online|on the (?:site|website))\\b`, true],
+  ['login', `\\b(?:log ?in|sign ?up|sign ?in|user accounts?|members? area)\\b`, true],
+  ['form', `\\b(?:contact|enquiry|inquiry|feedback|admission|registration|quote) form\\b`],
+  ['chat', `\\bwhatsapp (?:button|chat|link|icon)\\b|\\blive chat\\b|\\bchatbot\\b`],
+  ['map', `\\b(?:google )?maps?\\b`], ['gallery', `\\b(?:photo |image )?gallery\\b`], ['search', `\\bsearch(?: bar| box)?\\b`],
+  ['newsletter', `\\bnewsletter(?: sign-?up)?\\b`], ['reviews', `\\b(?:customer )?(?:reviews|testimonials)\\b`],
+  ['dashboard', `\\b(?:admin (?:panel|dashboard)|dashboard)\\b`, true], ['cart', `\\b(?:shopping )?cart\\b`],
+  ['tracking', `\\b(?:order|delivery) tracking\\b`], ['language', `\\b(?:hindi|telugu|tamil|english|kannada|marathi)(?: (?:and|&) \\w+)? (?:version|languages?)\\b`],
+  ['social', `\\b(?:instagram|facebook|social media)(?: (?:links?|feed|icons?))\\b`], ['notifications', `\\b(?:notifications?|reminders?)\\b`],
+  ['donations', `\\b(?:online )?donations?\\b`, true], ['pricelist', `\\bprice list\\b`], ['download', `\\bdownload(?:able)? \\w+\\b`], ['blog', `\\bblog\\b`],
+];
+const PAGE_TOPICS = ['blog', 'gallery', 'reviews'];
+const STOP = '(?!by\\b|before\\b|with\\b|and\\b|in\\b|on\\b|asap\\b|that\\b|which\\b|to\\b|where\\b|who\\b|please\\b|under\\b|so\\b|but\\b|for\\b|from\\b|at\\b|as\\b|soon\\b|like\\b|website\\b|chahiye\\b|banana\\b|banani\\b|is\\b|or\\b|if\\b|within\\b|without\\b|no\\b|launch\\w*\\b|it\\b|we\\b|i\\b|maybe\\b|urgent\\w*\\b|quickly\\b|jaldi\\b|using\\b)';
+
+const FINDERS = [
+  ['budget', `(?:(?:my |our |the |total |max(?:imum)? )?budget(?: is| of|:)? )?(?:(?:under|up to|upto|max(?:imum)?|within|around|about) )?(?:${MONEY})(?: max(?:imum)?)?|\\bbudget(?: is| of|:)? \\d[\\d,]*|\\bsend (?:me |us )?(?:a|your|the) quote\\b`],
+  ['deadline', FIRM_DATE], ['deadline', SOFT_DATE],
+  ['done', `\\b(?:(?:it is|it's|we are|we're|job is|call it) )?(?:done|finished|complete|accepted) (?:when|once)\\b[^.!?\\n]*`],
+  ['content', `\\b(?:i|we|you|he|she|they|my \\w+|our \\w+)(?:'ll|'ve| will| can| should| have| already have| must)*(?: also)? ?(?:send|provide|give|share|supply|write|take|have|make|prepare)?\\b(?: (?!but\\b)[\\w']+){0,5}? ${MATERIAL}\\b(?:(?:,| and| &)(?: the)? ${MATERIAL})*`],
+  ['content', `\\b${MATERIAL}(?: (?:and|aur) ${MATERIAL})? (?:main|mai|hum|aap)\\b[^.!?\\n,]*`],
+  ['approval', `[^.!?\\n]*\\b(?:approv\\w+|sign[- ]?off|revisions?|${NUM} rounds?|rounds of)\\b[^.!?\\n]*`],
+  ['care', `[^.!?\\n,]*\\b(?:maintenance|maintain|after launch|after it goes live|monthly updates|(?:updates|support) after)\\b[^.!?\\n]*`],
+  ['domain', `[^.!?\\n,]*\\b(?:domain|hosting)\\b[^.!?\\n,]*`],
+  ['look', `(?:(?:use|match|follow|in) )?(?:our |my |the )?(?:logo(?:'s)?|brand)(?:'s)? colou?rs?\\b|\\bfollow (?:our|my|the) (?:existing )?logo\\b|\\b${COLOUR}(?:(?:, | and | & |/| aur )${COLOUR})*\\b(?: (?:colou?rs?|theme))?|\\b(?:similar to|like|inspired by) (?:https?://\\S+|\\S+\\.(?:com|in|org)\\b)`],
+  ['structure', `\\bseparate pages?\\b|\\b(?:one|single)[- ](?:long |scrolling )?page\\b(?: (?:site|website))?|\\bsections (?:of|on) (?:one|a single) page\\b`],
+  ['page_list', `\\b${PAGE}(?:(?:, ?(?:and |& )?| and | & | aur |/)${PAGE})+\\b|\\b${PAGE}(?= page\\b)|\\b(?:only |just |exactly |sirf )?${NUM}[- ]pages?\\b|\\bonly (?:those|these)(?: \\w+)?(?: pages?)?|\\b[a-z]+(?:, [a-z]+)+,? (?:and|&|aur) [a-z]+(?= pages\\b)`],
+  ...FEATURES.map(([name, re]) => ['features', re, name]),
+  ['deliverable', `(?<!our )(?<!my )(?<!the )(?<!your )\\b(?:(?:e-?commerce|business|portfolio|wedding|company|school|personal|mobile|android|online) )?(?:web ?sites?|site|landing page|web ?app|app|logo|videos?|posters?|brochure|flyer|banner|branding|business cards?|online store)\\b(?: for (?:(?:our|my|the|a|an|his|her|their) )?${STOP}[a-z]+(?: ${STOP}[a-z]+){0,2})?`],
+].map(([topic, re, name]) => ({ topic, name, re: new RegExp(re, 'g') }));
+
+const WEBSITE = /\b(web ?sites?|web ?page|landing page|site|web ?app|online store|portfolio site)\b/;
+const OTHER = /\b(app|logo|video|poster|brochure|flyer|banner|branding|business cards?|reel|illustration|software|game|bot|script)\b/;
+export function detectType(text) {
+  const t = clean(text);
+  if (WEBSITE.test(t)) return 'website';
+  if (OTHER.test(t)) return 'other';
+  return new RegExp(`\\b${PAGE} page|\\d pages`).test(t) ? 'website' : '';
+}
+
+// ---------- 5. Clauses and the meaning check ----------
+export function clauseAt(text, pos) {
+  const t = clean(text);
+  const all = sentences(text), i = all.findIndex(s => pos >= s.start && pos < s.end);
+  const s = all[i] || { start: 0, end: text.length };
+  const next = all[i + 1] ? t.slice(all[i + 1].start, all[i + 1].end) : '';
+  const body = t.slice(s.start, s.end);
+  let a = s.start, b = s.end;
+  if (!TOGETHER.test(body)) {
+    for (const m of body.matchAll(/[,;]?\s+(?:but|however|lekin|magar)\s+|;\s*|,?\s+(?=(?:and |with )?(?:no|without)\s(?!problem|rush|hurry|idea))/g)) {
+      const cut = s.start + m.index;
+      if (cut + m[0].length <= pos) a = cut + m[0].length; else if (cut > s.start) { b = cut; break; }
+    }
+  }
+  return { ...trim(text, a, b), sentence: trim(text, s.start, s.end), words: t.slice(a, b), full: body, next };
+}
+
+const reasons = {
+  condition: 'Has a condition, exception or preference, so the whole sentence stays together',
+  hedge: 'Not a firm yes', earlier: 'Points to something that is not in this message',
+  question: 'Asked as a question', negative: 'Has a “not” that is not a plain refusal',
+  correction: 'The next sentence may correct this', vague: 'Can mean different things to different people',
+  choice: 'Names a choice, not a decision', wide: 'There is more than one normal way to build this',
+  date: 'No exact date', clash: 'Clashes with another phrase', ai: 'The AI was not sure the client firmly wants this',
+  single: 'Passed the word check. Needs a second yes', missed: 'The AI did not mark this. Needs a second yes', lowered: 'You marked this as not firm',
+};
+export const why = item => item.clash ? `Clashes with “${item.clash}”` : reasons[item.reason] || '';
+
+// Returns { side: 'in' | 'out' } when the wording is firm, or { reason } when it is not.
+export function meaning(text, span, topic) {
+  const c = clauseAt(text, span.start), q = clean(text.slice(span.start, span.end));
+  if (TOGETHER.test(c.full)) return { reason: 'condition', whole: c.sentence };
+  if (HEDGE.test(c.words)) return { reason: 'hedge', whole: c };
+  if (EARLIER.test(c.words)) return { reason: 'earlier', whole: c };
+  if (/\?/.test(c.full) && !/^\s*(?:hi|hello|hey)?[^a-z]*(?:please )?(?:can|could|would|will) (?:you|u|someone|anyone)\b/.test(c.full)) return { reason: 'question', whole: c };
+  if (CORRECTION.test(c.next) || (CORRECTION.test(c.full) && !CORRECTION.test(c.full.slice(0, span.start - c.sentence.start + 1)))) return { reason: 'correction', whole: c.sentence };
+  if (REFUSAL.test(c.words)) return { side: 'out', whole: c };
+  if (NEGATIVE.test(c.words) && !/\bno (?:rush|hurry)\b/.test(c.words)) return { reason: 'negative', whole: c };
+  if (isVague(q)) return { reason: 'vague' };
+  if (CHOICE.test(q)) return { reason: 'choice' };
+  if (topic === 'deadline' && !new RegExp(FIRM_DATE).test(q)) return { reason: 'date' };
+  if (topic === 'budget' && /\b(?:around|about)\b/.test(q)) return { reason: 'vague' };
+  if (topic === 'features' && FEATURES.some(([, re, wide]) => wide && new RegExp(re).test(q)) && !METHOD.test(c.words)) return { reason: 'wide' };
+  return { side: 'in' };
+}
+
+const featureName = q => (FEATURES.find(([, re]) => new RegExp(re).test(clean(q))) || [])[0];
+const overlaps = (a, b) => a.start < b.end && b.start < a.end;
+
+// Finds phrases with word lists only.
+export function findPhrases(text) {
+  const t = clean(text), found = [];
+  const add = (topic, name, start, end) => {
+    let span = trim(text, start, end);
+    if (span.end - span.start < 2) return;
+    const m = meaning(text, span, topic);
+    if (m.whole && span.end <= m.whole.end) span = { start: m.whole.start, end: m.whole.end };
+    if (!found.some(f => overlaps(f, span))) found.push({ ...span, topic, name, reason: m.reason, side: m.side });
+  };
+  for (const f of FINDERS) {
+    for (const m of t.matchAll(f.re)) {
+      if (f.topic === 'budget' && !/\b(budget|spend|pay you|max|under|up ?to|cost|quote|within)/.test(clauseAt(text, m.index).full)) continue;
+      if (f.topic === 'deliverable' && found.some(x => x.topic === 'deliverable')) break;
+      add(f.topic, f.name, m.index, m.index + m[0].length);
+    }
+  }
+  // "Home, menu and contact pages" names pages. It does not say whether they are separate.
+  for (const p of found.filter(f => f.topic === 'page_list' && f.side === 'in')) {
+    const m = t.slice(p.end).match(/^ pages\b/);
+    if (m && !found.some(f => f.topic === 'structure')) found.push({ start: p.end + 1, end: p.end + 6, topic: 'structure', reason: 'choice' });
+  }
+  for (const [topic, re] of VAGUE) for (const m of t.matchAll(re)) {
+    const span = trim(text, m.index, m.index + m[0].length);
+    if (!found.some(f => overlaps(f, span))) found.push({ ...span, topic, reason: 'vague' });
+  }
+  return found.sort((a, b) => a.start - b.start);
+}
+
+// ---------- 6. The review: two checks, then clashes ----------
+// ai: null for a basic review, or [{ quote, topic, stance, conflicts_with }] from the server.
+export function review(text, ai) {
+  const words = findPhrases(text);
+  let items = [];
+  if (!ai) {
+    items = words.map(w => w.side === 'in' || w.side === 'out' ? { ...w, label: 'unclear', reason: 'single', firm: w.side } : { ...w, label: 'unclear' });
+  } else {
+    for (const a of ai) {
+      let span = locate(text, a.quote);
+      if (!span) continue;                                       // 1. evidence check
+      const m = meaning(text, span, a.topic);                    // 2 and 3. AI stance and word check
+      if (m.whole && span.end <= m.whole.end && (m.reason || m.side === 'out')) span = { start: m.whole.start, end: m.whole.end };
+      if (items.some(i => overlaps(i, span))) continue;
+      const want = { wanted: 'in', refused: 'out' }[a.stance];
+      const item = { ...span, topic: a.topic, name: a.topic === 'features' ? featureName(a.quote) : undefined };
+      if (want && want === m.side) Object.assign(item, { label: 'confirmed', side: want });
+      else Object.assign(item, { label: 'unclear', reason: m.reason || 'ai' });
+      const other = (a.conflicts_with || []).find(q => { const o = locate(text, q); return o && !overlaps(o, span); });
+      if (other) Object.assign(item, { label: 'unclear', side: undefined, reason: 'clash', clash: other });
+      items.push(item);
+    }
+    for (const w of words) if (!items.some(i => overlaps(i, w))) items.push(w.side ? { ...w, label: 'unclear', reason: 'missed', firm: w.side } : { ...w, label: 'unclear' });
+  }
+  items.forEach(i => { i.quote = text.slice(i.start, i.end); });
+  findClashes(items);                                            // 4. nothing else disagrees
+  return items.sort((a, b) => a.start - b.start).map((i, n) => ({ ...i, id: 'i' + n }));
+}
+
+const WORDNUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+export const splitList = q => q.split(/,\s*(?:and |& )?|\s+(?:and|&|aur)\s+|\//i).map(s => s.trim()).filter(Boolean);
+const pageCount = q => { const m = clean(q).match(new RegExp(`(${NUM})[- ]pages?`)); return m ? +m[1] || WORDNUM[m[1]] : 0; };
+const isNames = i => i.topic === 'page_list' && !pageCount(i.quote) && !/\bonly (?:those|these)\b/i.test(i.quote);
+
+export function findClashes(items) {
+  const clash = (a, b) => { for (const [x, y] of [[a, b], [b, a]]) Object.assign(x, { label: 'unclear', side: undefined, firm: undefined, reason: 'clash', clash: y.quote }); };
+  const pairs = (list, test) => list.forEach((a, i) => list.slice(i + 1).forEach(b => test(a, b) && clash(a, b)));
+  const norm = i => clean(i.quote).replace(/\b(by|before|on|budget|is|max|under|up to)\b|[^a-z0-9]/g, '');
+  const usable = i => !['hedge', 'condition', 'question'].includes(i.reason);
+  pairs(items.filter(i => i.topic === 'deadline' && i.reason !== 'vague' && usable(i)), (a, b) => norm(a) !== norm(b));
+  pairs(items.filter(i => i.topic === 'budget' && /\d/.test(i.quote) && usable(i)), (a, b) => norm(a) !== norm(b));
+  pairs(items.filter(i => i.topic === 'features' && i.name), (a, b) => a.name === b.name && [a, b].some(x => (x.side || x.firm) === 'out') && [a, b].some(x => (x.side || x.firm) !== 'out' && usable(x)));
+  const names = items.filter(isNames), counts = items.filter(i => i.topic === 'page_list' && pageCount(i.quote));
+  if (names.length === 1) for (const c of counts) if (pageCount(c.quote) < splitList(names[0].quote).length) clash(names[0], c);
+  pairs(counts, (a, b) => pageCount(a.quote) !== pageCount(b.quote));
+}
+
+// ---------- 7. Templates: the decisions, their two readings and hand-set scores ----------
+const D = (id, title, a, b, split, changes, core, ask, reason) => ({ id, title, a, b, split, changes, core, ask, reason });
+export const TEMPLATES = {
+  website: [
+    D('features', 'Features', 'A chat button', 'Cart and payment', 3, ['page_list', 'content', 'done', 'domain'], true, 'What should visitors be able to do on the website?', 'A feature can add pages, text, tests and hosting needs.'),
+    D('page_list', 'Page list', 'Only the pages named', 'Extra pages as needed', 3, ['content', 'structure'], true, 'Which pages do you want? For example: home, about and contact.', 'More pages need more text and affect how they are laid out.'),
+    D('deadline', 'Deadline', 'A small version this week', 'The full version next month', 2, ['features', 'page_list'], true, 'What date do you need it live?', 'A short deadline can cut features and pages.'),
+    D('done', 'Definition of done', 'Live on your own address', 'Files handed over', 2, ['domain', 'approval'], true, 'What must be working for you to call it finished?', '“Live” needs a domain, and someone must agree that it is done.'),
+    D('content', 'Content', 'You send all text and photos', 'The builder writes the text', 2, ['approval'], true, 'Who will write the text for the pages?', 'Text written by the builder needs approval.'),
+    D('budget', 'Budget', 'A fixed amount first', 'A quote after the scope is agreed', 2, ['features', 'page_list', 'look'], false, 'Do you have a fixed budget, or should I quote after we agree what is included?', 'A fixed amount limits features, pages and design time.'),
+    D('look', 'Look', 'Follow the existing logo', 'Design a new style', 2, ['approval'], false, 'Should I follow your logo and colours, or design a new style?', 'A new style needs someone to approve it.'),
+    D('domain', 'Domain and hosting', 'You already have both', 'The builder sets up both', 2, ['care'], false, 'Do you already have a domain name and hosting, or should I set them up?', 'Whoever sets up hosting often looks after it later.'),
+    D('structure', 'Page structure', 'Sections of one page', 'Separate pages', 2, [], false, 'Should these be separate pages, or sections of one long page?', 'Does not change another decision.'),
+    D('approval', 'Approval and changes', 'One person, two rounds of changes', 'Several people, no limit', 2, [], false, 'Who approves the work, and how many rounds of changes are included?', 'Does not change another decision.'),
+    D('care', 'Care after launch', 'None', 'Monthly updates', 1, [], false, 'After launch, do you need updates and care, or none?', 'Does not change another decision.'),
+  ],
+  other: [
+    D('deliverables', 'What is handed over', '', '', 2, [], true, 'What exactly should I hand over at the end? For example: which files or versions.'),
+    D('features', 'What it must do or show', '', '', 2, [], true, 'What must it do or show?'),
+    D('content', 'What the client supplies', '', '', 2, [], true, 'What will you supply? For example: text, images or a logo.'),
+    D('deadline', 'Deadline', '', '', 2, [], true, 'What date do you need it?'),
+    D('done', 'Definition of done', '', '', 2, [], true, 'What must be true for you to call it finished?'),
+  ],
+};
+
+// Questions for features that have two normal builds.
+export const READINGS = {
+  order: ['When someone wants to order, should they message you, pay on the website, or something else?', 'They message you', 'They pay on the website'],
+  booking: ['When someone wants to book, should they contact you, pick a time on the website, or something else?', 'They contact you', 'They pick a time on the website'],
+  payment: ['How should people pay: through a payment link you send, on the website itself, or something else?', 'Through a payment link', 'On the website itself'],
+  login: ['Who needs to log in: only your staff, every visitor with their own account, or someone else?', 'Only staff', 'Every visitor has an account'],
+  dashboard: ['What should you be able to change yourself: nothing, all text and photos, or something else?', 'Nothing', 'All text and photos'],
+  donations: ['How should people donate: to an account you show, on the website itself, or something else?', 'To an account shown on the page', 'On the website itself'],
+};
+
+// ---------- 8. Where things stand ----------
+const settlesText = q => /\b(text|content|copy|wording|everything)\b/i.test(q);
+const isClosed = (text, i) => /\b(only|just|exactly|sirf|no other|nothing else)\b/.test(clauseAt(text, i.start).words);
+
+// state: { text, type, items, answers }   answers[key]: { kind: 'client' | 'builder', text, source, ok }
+export function standing({ text, type, items, answers }) {
+  const list = TEMPLATES[type], known = new Set(list.map(d => d.id));
+  const home = i => {                                            // the decision a phrase belongs to
+    if (type === 'website' && i.topic === 'features' && PAGE_TOPICS.includes(i.name) && i.label === 'unclear' && i.reason !== 'clash') return 'page_list';
+    return known.has(i.topic) ? i.topic : 'features';
+  };
+  const keyOf = i => home(i) === 'features' && type === 'website' ? 'features:' + (i.name || i.id) : home(i);
+  const firm = i => i.label === 'confirmed';
+  const settled = a => a && (a.kind === 'client' || a.ok);
+  const names = items.filter(i => firm(i) && i.side === 'in' && isNames(i)).flatMap(i => splitList(i.quote));
+
+  const questions = [];
+  const decisions = list.map(d => {
+    const mine = items.filter(i => home(i) === d.id && i.topic !== 'deliverable');
+    const sure = mine.filter(firm), open = items.filter(i => home(i) === d.id && !firm(i) && (i.topic !== 'deliverable' || i.reason !== 'single' && i.reason !== 'missed'));
+    let partial = false, done;
+    if (d.id === 'features' && type === 'website') {
+      const keys = [...new Set(open.map(keyOf))].filter(k => !settled(answers[k]));
+      const any = sure.length || Object.keys(answers).some(k => k.startsWith('features') && settled(answers[k]));
+      done = !keys.length && !!any;
+      (keys.length ? keys : done ? [] : ['features']).forEach(k => questions.push({ key: k, d, items: open.filter(i => keyOf(i) === k) }));
+    } else {
+      const enough = {
+        page_list: () => sure.some(i => isClosed(text, i) || names.length && pageCount(i.quote) === names.length),
+        content: () => type === 'other' ? sure.length > 0 : sure.some(i => settlesText(i.quote)),
+        deliverables: () => false,
+      }[d.id] || (() => sure.length > 0);
+      partial = sure.length > 0 && !enough();
+      done = settled(answers[d.id]) || (enough() && !open.length);
+      if (!done) questions.push({ key: d.id, d, items: open });
+    }
+    const a = answers[d.id];
+    return { ...d, done, sure, open, partial, waiting: !!a && !settled(a), missing: !done && (!open.length || partial) && !a };
+  });
+
+  const isOpen = id => decisions.some(d => d.id === id && !d.done);
+  decisions.forEach(d => { d.score = d.split + Math.min(3, d.changes.filter(isOpen).length); });
+  const order = id => decisions.findIndex(d => d.id === id), score = q => decisions[order(q.d.id)].score;
+  questions.sort((x, y) => y.d.core - x.d.core || score(y) - score(x) || order(x.d.id) - order(y.d.id));
+  questions.forEach(q => { q.score = score(q); Object.assign(q, ask(q, names, type)); });
+
+  const core = decisions.filter(d => d.core).every(d => d.done), all = decisions.every(d => d.done);
+  return {
+    decisions, questions, names, core, ready: type === 'website' && all,
+    settled: decisions.filter(d => d.done).length,
+    counts: { confirmed: items.filter(firm).length, unclear: items.filter(i => !firm(i) && !settled(answers[keyOf(i)])).length, missing: decisions.filter(d => d.missing).length },
+    isAnswered: i => !firm(i) && settled(answers[keyOf(i)]),
+  };
+}
+
+const said = i => `You said “${i.quote}”. `;
+function ask({ key, d, items }, names, type) {
+  const i = items[0], name = key.split(':')[1], pair = READINGS[name];
+  const base = { a: pair ? pair[1] : d.a, b: pair ? pair[2] : d.b };
+  if (d.id === 'page_list' && names.length) {
+    const extra = items.filter(x => x.reason !== 'clash').map(x => x.name).filter(Boolean);
+    return { ...base, a: 'Only those pages', b: 'More pages', q: `Are ${names.join(', ').replace(/, ([^,]*)$/, ' and $1')} the only pages in this job, or should it include others${extra.length ? ', such as the ' + extra.join(' or ') : ''}?` };
+  }
+  if (!i) return { ...base, q: d.ask };
+  if (i.clash) return { ...base, a: i.quote, b: i.clash, q: `You said “${i.quote}” and also “${i.clash}”. Which one is right?` };
+  if (i.reason === 'earlier') return { ...base, a: '', b: '', q: said(i) + 'Can you send me that detail again?' };
+  if (pair && ['wide', 'single', 'missed', 'ai', 'lowered'].includes(i.reason)) return { ...base, q: pair[0] };
+  if (d.id === 'look' || i.topic === 'look') return { ...base, q: said(i) + (type === 'website' ? 'Can you show me a website you like, or should I follow your logo?' : 'Can you show me an example you like?') };
+  if (d.id === 'features' || i.topic === 'features') return { a: 'Yes, include it', b: 'No, leave it out', q: said(i) + (i.reason === 'condition' ? 'What should I plan for in this job?' : 'Is that part of this job, or not?') };
+  if (d.id === 'structure') return { ...base, q: d.ask };
+  return { ...base, q: said(i) + d.ask };
+}
+
+// ---------- 9. Client answers go through the same checks ----------
+export const isDelegated = t => DELEGATED.test(clean(t));
+export function checkAnswer(id, answer) {
+  const t = clean(answer).trim();
+  if (t.length < 2) return 'Write what the client said.';
+  if (DELEGATED.test(t)) return '';
+  if (id === 'deadline') return new RegExp(FIRM_DATE).test(t) && !HEDGE.test(t) && !TOGETHER.test(t) ? '' : 'That is not an exact date yet. Ask for a day and month, such as 15 January.';
+  if (HEDGE.test(t)) return 'That is not a firm answer yet. Ask the client to choose, or to say “you decide”.';
+  if (TOGETHER.test(t)) return 'That answer has a condition or preference in it. Ask which one to plan for.';
+  if (EARLIER.test(t)) return 'That points to an earlier chat. Write down what was agreed.';
+  if (/^(?:yes|yeah|ok|okay|sure|haan|fine)[.!]?$/.test(t)) return 'Yes to which one? Write what the client chose.';
+  if (/^no[.!]?$/.test(t) && id !== 'care') return 'No to which one? Write what the client chose.';
+  if (id === 'budget' && !/\d|quote/.test(t)) return 'There is no amount in that answer. Write the amount, or that the client wants a quote.';
+  if (id === 'look' && isVague(t) && !/logo|colou?r|like|\.(?:com|in)/.test(t)) return 'That can still mean many styles. Ask for an example or the logo colours.';
+  if (id === 'done' && /\b(?:good|nice|happy|satisfied|perfect)\b/.test(t)) return 'You could not both check that. Ask what must be working.';
+  return '';
+}
+
+// Splits a pasted reply into sentences and suggests which open question each one answers.
+export function readReply(reply, questions) {
+  const has = k => questions.some(q => q.key === k);
+  return sentences(reply).map(s => {
+    const span = trim(reply, s.start, s.end), quote = reply.slice(span.start, span.end), t = clean(quote);
+    const keys = new Set();
+    if (/\bcare\b/.test(t) && has('care')) keys.add('care');
+    if (/\b(?:look|design|style)\b/.test(t) && has('look')) keys.add('look');
+    if (/\bpages?\b/.test(t) && !/\bseparate|sections|one page|single page/.test(t) && has('page_list') && !/\btext\b/.test(t)) keys.add('page_list');
+    for (const p of findPhrases(quote)) {
+      const k = p.topic === 'features' ? 'features:' + p.name : p.topic;
+      if (has(k)) keys.add(k); else if (PAGE_TOPICS.includes(p.name) && has('page_list')) keys.add('page_list'); else if (p.topic === 'look' && has('features')) keys.add('features');
+    }
+    if (!keys.size && METHOD.test(t)) { const q = questions.find(q => READINGS[q.key.split(':')[1]]); if (q) keys.add(q.key); }
+    if (keys.has('done')) { keys.clear(); keys.add('done'); }
+    const key = [...keys][0] || '';
+    return { quote, key };
+  });
+}
+
+// ---------- 10. Edits ----------
+export const sameWords = (a, b) => clean(a).replace(/\s+/g, ' ').trim() === clean(b).replace(/\s+/g, ' ').trim();
