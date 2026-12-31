@@ -103,7 +103,7 @@ test('a method named for one feature does not settle another', () => {
 });
 
 test('a wrong AI that says yes to everything cannot get a mention confirmed', () => {
-  for (const [text, quote, topic] of attacks) assert.ok(!R.review(text, ai([quote, topic])).some(i => i.label === 'confirmed' && i.side === 'in' && i.quote.includes(quote)), text);
+  for (const [text, quote, topic] of attacks) assert.ok(!R.review(text, ai([quote, topic || 'features'])).some(i => i.label === 'confirmed' && i.side === 'in'), text);
 });
 
 test('plain requests are still confirmed', () => {

@@ -60,8 +60,11 @@ const CHOICE = /\bor\b|\d\s?(?:-|to)\s?\d+ (?:pages|weeks|days)|\/\s?or\b/;
 // Wording that is not a plain yes: wishes, talk, the past, other people's sites, removal, "after" and "around".
 const NOT_YES = /\bwould(?: be|n't| love to discuss)|\blet(?:'s| us| me) (?!know)|\b(?:discuss|talk|decide|deciding|think|thinking|thought|consider|wonder|doubt|hate|dislike|against|forget|hold off|leave|remove|scrap|drop|cancel|avoid|skip|stop|stopped|waste|hardly|barely|nobody|neither|nor|either|instead|rather|once|tbd|tbc|competitors?|used to|had|was|were|did|didn't|previous(?:ly)?|roughly|approx\w*|along the lines)\b|\btoo (?:expensive|early|late|costly|much|soon)\b|\b(?:last|old|other|another) (?:site|website|developer|time|year|one)\b|\bin (?:the )?future\b|\bphase (?:2|3|two|three)\b|\bnext (?:year|phase|time)\b|\bwhen (?!people|someone|customers|visitors|users|they|parents|students)|\brehne do\b|\bzaroorat\b|\bdekhenge\b|\babhi nah/;
 const TAKE_BACK = /^\s*(?:no|nahi|nahin|sorry|wait),|^\s*no wait\b|^\s*(?:leave|forget|cancel|scrap|remove|drop|skip) (?:it|that|this)\b|\brehne do\b/;
-// Wording that plainly asks for something. Without it, a phrase is only a mention.
-const ASKS = /\b(?:needs?|wants?|add|include|including|includes|build|create|make|design|develop|set ?up|put|show|give|have|should|must|with|require[sd]?|looking for|would like|we'd like|i'd like|like|use|using|follow|please|can|will|handle|provide|send|take|do our|only|just|chahiye|chaiye|banao|bana do|banana|banani|banwana|karo|daal\w*|lagao|ke liye|hai|honi|pays?)\b|'ll\b/;
+// Wording that plainly asks for something. It must stand directly before the phrase ("add a gallery"), or directly after it ("gallery chahiye").
+const ASKS_BEFORE = /(?:\b(?:needs?|want|add|includ(?:e|es|ing)|build|create|make|design|develop|set ?up|put|show|display|requires?|looking for|would like|please|(?:should|must|to|will) have|fill(?: out| up)?|ke liye|use|follow|match|do|pages are|must|should|mujhe|ek)|'d like)$/;
+const ASKS_AFTER = /^(?: (?:pages?|site|website|bhi))?,? (?:chahiye|chaiye|banao|bana do|banana hai|banani hai|banwana|daal|lagao|is a must|(?:is|are) (?:required|needed|necessary|a must)|should be (?:there|included)|please)\b/;
+const SELF = /\b(?:i|we|he|she|they|(?:my|our) \w+)(?:'ll| will| can) (?:make|build|create|design|do|add|set up)\b/;
+const VISITORS = /\b(?:people|customers|clients|visitors|users|parents|students|members|guests|donors|patients|everyone|anyone|they)\b/;
 const DEADLINE_CUE = /\b(?:live|launch(?:ed)?|ready|finish(?:ed)?|deadline|due|done|deliver(?:ed)?|complete[d]?|need|needed|want|by|before|until|till|tak)\b/;
 const METHOD = /\b(whatsapp|message|call(?:ing)?|phone|e-?mail|form|cart|checkout|upi|razorpay|stripe|paypal|gpay|payment link|link|calendar|otp|google|cash|instagram)\b/;
 const DELEGATED = /\b(?:you|u|aap|builder) (?:can )?(?:decide|choose|pick)\b|\b(?:up to|upto) (?:you|u)\b|\byour (?:choice|call)\b|\bwhatever you (?:think|feel|like|want)\b|\bas you (?:like|wish)\b|\baap dekh lo\b/;
@@ -157,7 +160,7 @@ const reasons = {
   hedge: 'Not a firm yes', earlier: 'Points to something that is not in this message',
   question: 'Asked as a question', negative: 'Has a “not” that is not a plain refusal',
   correction: 'The next sentence may correct this', vague: 'Can mean different things to different people',
-  choice: 'Names a choice, not a decision', plain: 'Mentioned, but not plainly asked for', pages: 'Separate pages, or sections of one page?', wide: 'There is more than one normal way to build this',
+  choice: 'Names a choice, not a decision', mention: 'Mentioned. Is this what you are making?', plain: 'Mentioned, but not plainly asked for', pages: 'Separate pages, or sections of one page?', wide: 'There is more than one normal way to build this',
   date: 'No exact date', nodate: 'That date does not exist', past: 'That date has passed', dayfirst: 'Could be read day first or month first', clash: 'Clashes with another phrase', ai: 'The AI was not sure the client firmly wants this',
   single: 'Passed the word check. Needs a second yes', missed: 'The AI did not mark this. Needs a second yes', lowered: 'You marked this as not firm', edited: 'You reworded this in the brief, so it is a builder’s note now',
 };
@@ -179,6 +182,8 @@ export function meaning(text, span, topic) {
   if (NEGATIVE.test(c.partWords.replace(/\bno (?:rush|hurry)\b/, ''))) return { reason: 'negative', whole: c.part };
   if (/n't\b|\bnot\b/.test(c.before) && !/\bnot (?:needed|required|necessary)\b/.test(c.before)) return { reason: 'negative', whole: c };
   const said = topic === 'done' ? c.words.replace(/\b(?:when|once)\b/, '') : c.words;
+  if (/^\s*(?:do|does|should|is|are|shall) (?:we|i|it|there|you)\b/.test(c.full)) return { reason: 'question', whole: c };
+  if (/^-(?:free|less)\b/.test(clean(text.slice(span.end, span.end + 6)))) return { reason: 'negative' };
   if (NOT_YES.test(said) || /\b(?:against|hate|dislike|drop|scrap|skip|remove|forget|cancel|discuss|decide|leave) (?:it|that|this|them)\b/.test(c.full)) return { reason: 'hedge', whole: c };
   if (isVague(q)) return { reason: 'vague' };
   if (CHOICE.test(q) || (topic === 'features' && CHOICE.test(c.words))) return { reason: 'choice' };
@@ -202,7 +207,17 @@ function plainlyAsked(c, q, topic) {
   if (topic === 'deadline') return DEADLINE_CUE.test(c.partWords);
   if (topic === 'budget') return /\b(?:budget|spend|pay|max(?:imum)?|under|up ?to|within|quote|cost|price)\b/.test(c.words);
   if (topic === 'deliverable' && c.words.trim().indexOf(q) === 0) return true;
-  return ASKS.test(c.words);
+  const at = c.words.indexOf(q);
+  if (SELF.test(c.words)) return false;                            // "my son will make the gallery"
+  if (ASKS_AFTER.test(c.words.slice(at + q.length))) return true;
+  if (topic === 'features' && METHOD.test(c.partWords) && VISITORS.test(c.words.slice(0, at)) && /\b(?:order|book|pay|log|donat)/.test(q)) return true;
+  // Take away small words and other listed items, then see whether a request word is left touching the phrase.
+  let before = c.words.slice(0, at);
+  for (const [, re] of FEATURES) before = before.replace(new RegExp(re, 'g'), ' ');
+  const small = new RegExp(`(?:[\\s,:&*-]|\\b(?:a|an|the|our|my|some|also|us|it|in|be|and|aur|new|small|big|good|proper|clear|full|own|photo|online|modern|simple|nice|professional|basic|beautiful|only|just|sirf|teen|pages?|looking|separate|${NUM}|${PAGE}|${COLOUR})\\b)+$`);
+  before = before.replace(small, '');
+  if (/\bwith$/.test(before)) return /\b(?:needs?|want|build|create|make|design|develop|looking for|like|please)\b/.test(before) || /^\W*(?:\w+ )?(?:web ?site|site|app|logo|landing page)\b/.test(before);
+  return ASKS_BEFORE.test(before);
 }
 
 // '' when the date is a real day that has not passed. today can be fixed by tests.
@@ -288,6 +303,8 @@ export function review(text, ai, sent = text) {
     }
     for (const w of words) if (!items.some(i => overlaps(i, w))) items.push(w.side ? { ...w, label: 'unclear', reason: 'missed', firm: w.side } : { ...w, label: 'unclear' });
   }
+  // What is being made: if it is only mentioned, the user may say yes. It cannot settle any decision by itself.
+  for (const i of items) if (i.topic === 'deliverable' && i.reason === 'plain') Object.assign(i, { reason: 'mention', firm: 'in' });
   items.forEach(i => { i.quote = text.slice(i.start, i.end); });
   findClashes(items);                                            // 4. nothing else disagrees
   return items.sort((a, b) => a.start - b.start).map((i, n) => ({ ...i, id: 'i' + n }));
@@ -366,7 +383,7 @@ export function standing({ text, type, items, answers }) {
   const questions = [];
   const decisions = list.map(d => {
     const mine = items.filter(i => home(i) === d.id && i.topic !== 'deliverable');
-    const sure = mine.filter(firm), open = items.filter(i => home(i) === d.id && !firm(i) && (i.topic !== 'deliverable' || i.reason !== 'single' && i.reason !== 'missed'));
+    const sure = mine.filter(firm), open = items.filter(i => home(i) === d.id && !firm(i) && (i.topic !== 'deliverable' || !['single', 'missed', 'mention', 'lowered', 'edited'].includes(i.reason)));
     let partial = false, done;
     if (d.id === 'features' && type === 'website') {
       const keys = [...new Set(open.map(keyOf))].filter(k => !settled(answers[k]));

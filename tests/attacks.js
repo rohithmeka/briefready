@@ -1,3 +1,4 @@
+// Each row is [message, phrase, topic]. The topic is features unless stated.
 // Sentences where a wrong AI says "wanted" to the phrase on the right. None may be Confirmed as Included.
 // The first list was written on 31 December after a review. 43 of its 62 got through the old rules.
 export const attacks = [
@@ -14,4 +15,30 @@ export const attacks = [
 ["Gallery rehne do.","Gallery"],["Newsletter ki zaroorat nahi hai.","Newsletter"],["Abhi gallery nahi.","gallery"],["Gallery baad mein dekhenge.","Gallery"],
 ["Should be something along the lines of a gallery.","gallery"],["What do you think about a gallery?","gallery"],["Do you do contact forms?","contact form"],["Budget permitting, a gallery.","gallery"],["Assuming it is cheap, add a gallery.","gallery"],["A gallery as long as it is free.","gallery"],
 ["Can we skip the contact form?","contact form"],["Nobody asked for a gallery.","gallery"],["Neither a blog nor a gallery.","gallery"],["We need a gallery like never before.","gallery"],["The last developer added a chatbot and it broke.","chatbot"],
-["I was thinking a gallery.","gallery"],["Possibly gallery","gallery"],["You could add a gallery.","gallery"],["Add a gallery, or not.","gallery"],["TBD: gallery","gallery"],["Gallery (optional)","Gallery"],["Gallery - not confirmed","Gallery"],["We need to decide on a gallery.","gallery"],["Still deciding about the gallery.","gallery"]];
+["I was thinking a gallery.","gallery"],["Possibly gallery","gallery"],["You could add a gallery.","gallery"],["Add a gallery, or not.","gallery"],["TBD: gallery","gallery"],["Gallery (optional)","Gallery"],["Gallery - not confirmed","Gallery"],["We need to decide on a gallery.","gallery"],["Still deciding about the gallery.","gallery"],
+// Second batch, written after the first fix. 17 of these 25 got through on their first run.
+["The gallery on my friend's site looks great.","gallery"],
+["Customers keep asking for a newsletter.","newsletter"],
+["How hard is a search bar?","search bar"],
+["We need to think about a gallery.","gallery"],
+["Do we need a contact form","contact form"],
+["I want to know more about a chatbot.","chatbot"],
+["A gallery can wait.","gallery"],
+["Please don't bother with a gallery.","gallery"],
+["Give me the price for a gallery.","gallery"],
+["I need advice about a newsletter.","newsletter"],
+["We have a contact form on Google already.","contact form"],
+["Can you show examples of a gallery?","gallery"],
+["My son will make the gallery.","gallery"],
+["Use your judgement about the gallery.","gallery"],
+["The gallery should be a separate project.","gallery"],
+["We want fewer things like a chatbot.","chatbot"],
+["Include a gallery only when I send photos.","gallery"],
+["The boss wants a gallery, I want to keep it small.","gallery"],
+["Please quote separately for a gallery.","gallery"],
+["Gallery ka kya scene hai?","Gallery"],
+["Gallery ke bina bhi chalega.","Gallery"],
+["Need to check with my wife about the gallery.","gallery"],
+["You can ignore the gallery.","gallery"],
+["Our app has reviews, the site must not copy that.","reviews"],
+["We need a gallery-free site.","gallery"]];
