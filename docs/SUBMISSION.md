@@ -16,6 +16,8 @@ All of these work now.
 - Passwords, keys and card numbers must be removed before a review
 - AI review, and a basic review that sends nothing
 - Confirmed (Included or Not included), Unclear and Missing, each with the client's words
+- "Requested" for a clear request whose details are not settled yet
+- The client's own questions listed apart
 - Click a phrase to see it in the original message
 - Clash finder for dates, budgets, page counts, and yes against no
 - Eleven website decisions with a visible score
@@ -33,7 +35,7 @@ All of these work now.
 - Editable brief: a reworded line becomes a builder's note and opens the point again
 - Checklist, copy, and print or save as PDF
 - Mixed Hindi and English in Roman letters
-- Basic review for logos, apps and other projects
+- Basic review for logos, videos and other projects
 
 ## 5. Architecture and implementation
 A plain HTML, CSS and JavaScript page and one serverless function. The function sends the masked message to Gemini and gets back phrases, topics and stances as fixed JSON. It saves and logs no messages. All decisions are made in `public/rules.js`: does the phrase exist in the message, is it plainly asked for, does another phrase disagree. The AI's reply is never shown to the user. The app only uses it to find positions in the original text, and copies from there. If Gemini fails, the same rules run alone. No database, login, framework or installed package.
@@ -51,10 +53,20 @@ A plain HTML, CSS and JavaScript page and one serverless function. The function 
 10. **An answer must contain an answer.** The app used to refuse only known bad answers, so "lol" could settle a question. Now each decision lists what an answer must contain.
 11. **Contradictions are caught in ten of the eleven decisions.** "I will write the text. You write the text." is now a clash. Event dates, call dates and hosting fees no longer cause false ones.
 12. **Wishes outside the word lists are shown.** "Trainer profiles" or "doctors list" used to vanish in the basic review. Now they appear for the user to check.
+13. **Lists are read row by row.** In a numbered request, "Add, edit, and delete expenses" used to be cut into pieces. Each row is now one point, and its heading counts: rows under "Nice to have" stay open, and rows under "Not needed" are left out.
+14. **"Requested" is not the same as "decided".** "User registration and login" is clearly asked for, but it does not say whether accounts are private or shared. Such points now show "Requested" in green and stand in the checklist, with only the details open. Style words such as "modern" work the same way. The question asks about the detail, not whether the client wants it.
+15. **The client's own questions are kept apart.** "How long would development take?" asks for a proposal. It is no longer read as a deadline. The brief lists these questions under "Proposal information requested", and says when the client gave no deadline or budget of their own.
+16. **The two builders differ on this client's words.** For an expense tracker they now differ on private or shared accounts, not on a cart or a chat button. The two readings of "done" are now about finished work, not about how files are handed over. Web apps get their own questions: which screens, who supplies the starting data, and browser or phone app. A test checks that the readings never mention something, such as payment, that the message does not.
+17. **Ideas and today's tools are not orders.** Rows under "Features I'm considering" stay open, and "we are currently using..." is read as background. Both were once read as firm.
+18. **Conflicts are shown, not hidden.** "No login" and "customers should see their past orders" cannot both hold in full. Nine such pairs are now found by words, even far apart in the message. Both sentences stay, the page says why they pull apart, and the client decides. The 50 test messages raise no false conflict.
+19. **Very large systems get other decisions.** For a request about many countries or thousands of partner systems, questions about logo, pages and domain are left out. The page says that an expert must check whether the system can be built, and it never says Ready. This keeps the promise of Round 1: drawings and the Ready mark are for websites, and now also for small web apps.
 
 ## 7. Testing
-- 45 automatic tests, all passing.
-- A 41-check walk through the site in a real browser: empty and junk input, 4,000 characters, passwords, double clicks, AI down, slow or sending nonsense, a 375-pixel phone screen, and keyboard only. All passing, using a stand-in for Gemini. The full log is in `docs/BROWSER_TESTS.md`.
+- 54 automatic tests, all passing.
+- A 44-check walk through the site in a real browser: empty and junk input, 12,000 characters, passwords, double clicks, AI down, slow or sending nonsense, a 375-pixel phone screen, and keyboard only. All passing, using a stand-in for Gemini. The full log is in `docs/BROWSER_TESTS.md`.
+- Three requests that are not websites (a logo, a video and a poster) get the basic review: five questions, no drawings and never Ready.
+- Every trap on page 10 of the Round 1 plan gives the promised result, even when a stand-in AI wrongly calls everything wanted. Checking this on 1 January found one fault: the order "confirm everything" could itself be labelled Confirmed. It is fixed.
+- Accessibility: the automatic checker axe-core 4.14.1 ran on 40 screens, desktop and 375-pixel phone, against the WCAG 2.1 A and AA rules. It found missing or misplaced headings, and boxes that the keyboard could not scroll. These are fixed, and the last run found no faults. An automatic checker cannot find everything.
 - 30 labelled messages and 10 mixed-language messages, labelled before any run. Word check only:
 
 | Set | Open phrases wrongly Confirmed | Firm points Confirmed | Stated points found |
@@ -106,11 +118,12 @@ Each set ran for the first time below. All labels were written before any run. T
 
 - This second table shows that the fixes work. It is not a fair score, because the fixes were made for these messages. The first runs are the fair score.
 - An earlier full run, before the six fixes in section 6, point 9, gave the same BriefReady scores: 0 of 36 and 66 of 68. The plain prompt had 14 of 36.
-- Points 10 to 12 of section 6 came after this run. They are covered by automatic tests, and the word check gives the same scores on all 50 messages.
+- Points 10 to 19 of section 6 came after this run. They are covered by automatic tests, and the word check gives the same scores on all 50 messages.
+- The labelled sets hold no long numbered lists. Long requests showed faults that these scores had not (points 13 to 17). They are now permanent tests.
 - These are small sets with labels by the author of the rules. They are a prototype check, not proof of reliability.
 - The original first-run results are in `results/`, in the files ending `-first-run.md`. Three messages tried by hand on the live site are in `docs/LIVE_CHECK.md`.
 
-**Not done yet:** a second person's labels, and user tests with freelancers.
+**Not done yet:** a second person's labels, user tests with freelancers, and a try with a real screen reader. The phone checks used a phone-sized browser window, not a real phone.
 
 ## 8. Roadmap: the next three things
 1. **A link for the client.** They open it, see the two websites and tap the one they meant. Why: today the freelancer copies answers by hand, and could record one the client never gave. Needs: a small database and links that expire. Finished when: an answer in the brief comes from the client's own tap.

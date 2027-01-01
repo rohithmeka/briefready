@@ -1,7 +1,7 @@
 // BriefReady page. State lives in one object; every action changes it and draws the page again.
 import * as R from './rules.js';
 
-const MAX = 4000;
+const MAX = 12000;
 const $ = s => document.querySelector(s), app = $('#app');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
@@ -41,7 +41,7 @@ const startPage = () => `<div class="start">
     <div class="row"><button class="main" data-do="preview">Continue</button>${S.junk ? '<button data-do="anyway">Review it anyway</button>' : ''}</div>
     <div class="row"><span>No message to hand? Try one:</span>${Object.entries(SAMPLES).map(([k, [n]]) => `<button class="sm" data-do="sample" data-k="${k}">${n}</button>`).join('')}</div>
   </div>
-  <div class="box"><h2>What happens next</h2><ol class="steps"><li>You see exactly what would be sent to the AI, and can hide any word.</li><li>Each point is labelled Confirmed, Unclear or Missing, with the client’s words beside it.</li><li>You copy up to five questions and send them to the client.</li><li>You add the answers until the brief is ready.</li></ol></div>
+  <div class="box"><h2>What happens next</h2><ol class="steps"><li>You see exactly what would be sent to the AI, and can hide any word.</li><li>Each point is labelled Confirmed, Requested, Unclear or Missing, with the client’s words beside it.</li><li>You copy up to five questions and send them to the client.</li><li>You add the answers until the brief is ready.</li></ol></div>
 </div>`;
 
 const privates = () => R.findPrivate(S.text);
@@ -50,9 +50,9 @@ const masked = () => R.mask(S.text, [...privates(), ...S.hidden]);
 function previewPage() {
   const found = privates(), bad = found.filter(R.mustRemove), all = [...found, ...S.hidden];
   const words = [...S.text.matchAll(/\s+|\S+/g)].map(m => /\s/.test(m[0]) ? esc(m[0]) : `<span data-do="hide" data-a="${m.index}" data-b="${m.index + m[0].length}" class="${all.some(h => h.start < m.index + m[0].length && h.end > m.index) ? 'hid' : ''}">${esc(m[0])}</span>`).join('');
-  return `<div class="stack"><h2 id="h" tabindex="-1">Check what leaves this page</h2>
+  return `<h1 class="sr">Check before the review</h1><div class="stack"><h2 id="h" tabindex="-1">Check what leaves this page</h2>
   <p>Black blocks are hidden from the AI. Phone numbers, emails and links are hidden for you. Click any other word to hide it, such as a name, address or price. Automatic hiding can miss things, so please read it once.</p>
-  <div class="words">${words}</div>
+  <div class="words" tabindex="0" role="region" aria-label="The message as the AI would see it">${words}</div>
   <div class="row"><label for="hideword">Hide a word or phrase:</label><input type="text" id="hideword" style="width:240px"><button class="sm" data-do="hideword">Hide</button>${S.hidden.length ? '<button class="plain" data-do="unhide">Show the words I hid</button>' : ''}</div>
   ${S.error ? `<p class="error" role="alert">${esc(S.error)}</p>` : ''}
   ${bad.length ? `<div class="error" role="alert"><p><b>This looks like a password, key or card number.</b> It must be removed before the message can be reviewed.</p><button class="sm" data-do="remove">Remove it from the message</button></div>` : ''}
@@ -63,89 +63,106 @@ function previewPage() {
 
 function workPage() {
   const st = now(), web = S.type === 'website';
-  const tabs = [['review', 'Review'], ['questions', `Questions (${st.questions.length})`], ...(web ? [['sites', 'Two builders']] : []), ['brief', 'Brief and checklist']];
-  const state = st.ready ? 'Ready to build' : st.core ? (web ? 'Core settled' : 'General points settled') : 'Not ready yet';
+  const tabs = [['review', 'Review'], ['questions', `Questions (${forClient(st).length})`], ...(web ? [['sites', 'Two builders']] : []), ['brief', 'Brief and checklist']];
+  const state = st.ready ? 'Ready to build' : st.large && st.settled === st.decisions.length ? 'Every question answered. Expert check needed' : st.core ? (web ? 'Core settled' : 'General points settled') : 'Not ready yet';
   const cells = [...st.decisions].sort((a, b) => b.core - a.core).map((d, i, l) => `<i class="${d.core ? 'core' : ''} ${d.done ? 'on' : ''} ${i && l[i - 1].core && !d.core ? 'gap' : ''}" title="${esc(d.title)}: ${d.done ? 'settled' : 'open'}"></i>`).join('');
-  return `<div class="state ${st.ready ? 'ready' : ''}"><strong>${state}</strong>
+  return `<h1 class="sr">Review of the client’s message</h1><div class="state ${st.ready ? 'ready' : ''}"><strong>${state}</strong>
     <span class="cells" role="img" aria-label="${st.settled} of ${st.decisions.length} decisions settled">${cells}</span><span>${st.settled} of ${st.decisions.length} decisions settled</span>
-    <span>${st.counts.confirmed} confirmed</span><span>${st.counts.unclear} unclear</span><span>${st.counts.missing} missing</span></div>
+    <span>${st.counts.confirmed} confirmed</span>${st.counts.requested ? `<span>${st.counts.requested} requested</span>` : ''}<span>${st.counts.unclear - st.counts.requested} unclear</span><span>${st.counts.missing} missing</span>${st.conflicts.length ? `<span><b>${st.conflicts.length} conflict${st.conflicts.length === 1 ? '' : 's'}</b></span>` : ''}</div>
+  ${st.large ? '<p class="note" style="margin-top:14px">This is a very large system. BriefReady sorts what the client said and shows what needs a decision. It does not design the system or prove that it can be built, so an expert must check that.</p>' : ''}
   ${S.notice ? `<p class="note" style="margin-top:14px">${esc(S.notice)}</p>` : ''}
-  <div class="work"><section class="msg box" aria-label="Original message"><h3>Original message</h3><blockquote id="message">${highlight(st)}</blockquote>
-    <p class="small"><q class="c">Solid line</q> confirmed. <q class="u">Wavy line</q> unclear.</p>
-    <label class="small" style="display:block;margin-top:12px">Project type <select id="type" data-change="type"><option value="website" ${web ? 'selected' : ''}>Website</option><option value="other" ${web ? '' : 'selected'}>Something else</option></select></label>
-    ${web ? '' : '<p class="small grey" style="margin-top:8px">Projects other than websites get a basic review: labels, quotes and five general questions. There are no drawings and no Ready mark.</p>'}</section>
+  <div class="work"><section class="msg box" aria-label="Original message"><h2 class="h3">Original message</h2><blockquote id="message" tabindex="0" aria-label="The client’s words">${highlight(st)}</blockquote>
+    <p class="small"><q class="c">Solid line</q> confirmed. ${S.items.some(isWanted) ? '<q class="w">Dotted line</q> requested, details open. ' : ''}<q class="u">Wavy line</q> unclear.</p>
+    <label class="small" style="display:block;margin-top:12px">Project type <select id="type" data-change="type"><option value="website" ${web ? 'selected' : ''}>Website or web app</option><option value="other" ${web ? '' : 'selected'}>Something else</option></select></label>
+    ${web ? '' : '<p class="small grey" style="margin-top:8px">Projects other than websites and web apps get a basic review: labels, quotes and five general questions. There are no drawings and no Ready mark.</p>'}</section>
   <div><nav class="tabs" aria-label="Parts of the review">${tabs.map(([k, n]) => `<button id="tab-${k}" data-do="view" data-k="${k}" ${S.view === k ? 'aria-current="page"' : ''}>${n}</button>`).join('')}</nav>
   <div class="stack">${{ review: reviewView, questions: questionsView, sites: sitesView, brief: briefView }[S.view](st)}</div></div></div>`;
 }
 
 function highlight(st) {
   let out = '', at = 0;
-  for (const i of S.items) { out += esc(S.text.slice(at, i.start)) + `<mark id="m-${i.id}" class="${i.label === 'confirmed' ? 'c' : 'u'}">${esc(i.quote)}</mark>`; at = i.end; }
+  for (const i of S.items) { out += esc(S.text.slice(at, i.start)) + `<mark id="m-${i.id}" class="${look(i)}">${esc(i.quote)}</mark>`; at = i.end; }
   return out + esc(S.text.slice(at));
 }
 
-const title = t => R.TEMPLATES[S.type].find(d => d.id === t)?.title || { deliverable: 'What is being made', other: 'Other point', ...Object.fromEntries(R.TEMPLATES.website.map(d => [d.id, d.title])) }[t] || t;
-const tag = i => i.label === 'confirmed' ? '<b class="tag lc">Confirmed</b>' : '<b class="tag lu">Unclear</b>';
+const allDecisions = () => R.decisionsFor(S.type, S.items, S.text);
+const title = t => allDecisions().find(d => d.id === t)?.title || { deliverable: 'What is being made', other: 'Other point', ...Object.fromEntries(R.TEMPLATES.website.map(d => [d.id, d.title])) }[t] || t;
+const isWanted = i => i.label !== 'confirmed' && i.wanted && !i.clash;      // asked for, but its details are open
+const look = i => i.label === 'confirmed' ? 'c' : isWanted(i) ? 'w' : 'u';
+const forClient = st => st.questions.filter(q => !q.own);
+const tag = i => i.label === 'confirmed' ? '<b class="tag lc">Confirmed</b>' : isWanted(i) ? '<b class="tag lw">Requested</b>' : '<b class="tag lu">Unclear</b>';
 const side = i => R.standsAs(i);
 const year = (topic, text) => topic === 'deadline' && R.readAs(text) ? `. Read as ${R.readAs(text)}` : '';   // shows the year that was understood
 
 function reviewView(st) {
-  const row = i => `<div class="item"><span>${tag(i)}</span><div><button class="quote" data-do="show" data-k="${i.id}" aria-label="Show in message: ${esc(i.quote)}"><q class="${i.label === 'confirmed' ? 'c' : 'u'}">${esc(i.quote)}</q></button>
-    <p class="small grey">${i.label === 'confirmed' ? side(i) + '. ' : ''}${title(i.topic)}${i.label === 'confirmed' ? year(i.topic, i.quote) : '. ' + esc(st.isAnswered(i) ? 'Answered by the client' : R.why(i))}</p></div>
+  const row = i => `<div class="item"><span>${tag(i)}</span><div><button class="quote" data-do="show" data-k="${i.id}" aria-label="Show in message: ${esc(i.quote)}"><q class="${look(i)}">${esc(i.quote)}</q></button>
+    <p class="small grey">${i.label === 'confirmed' ? side(i) + '. ' : ''}${title(i.topic)}${i.label === 'confirmed' ? year(i.topic, i.quote) : '. ' + esc(st.isAnswered(i) ? 'Answered by the client' : R.why(i))}${st.conflicts.some(c => c.title === i.conflict) ? '. <b>Part of a conflict</b>' : ''}</p></div>
     <span>${i.label === 'confirmed' ? `<button class="sm" id="b-${i.id}" data-do="lower" data-k="${i.id}">Not firm</button>` : i.firm && !st.isAnswered(i) ? `<button class="sm" id="b-${i.id}" data-do="confirm" data-k="${i.id}">Confirm ${i.firm === 'out' ? 'as not included' : ''}</button>` : ''}</span></div>`;
   const sure = S.items.filter(i => i.label === 'confirmed'), not = S.items.filter(i => i.label !== 'confirmed');
-  const waiting = not.filter(i => i.firm && !st.isAnswered(i)).length;
+  const asked = R.clientAsks(S.text), waiting = not.filter(i => i.firm && !st.isAnswered(i)).length;
   return `<h2 id="h" tabindex="-1">What the message settles</h2>
   ${waiting ? `<p>${waiting} ${waiting === 1 ? 'phrase has' : 'phrases have'} passed the word check but ${waiting === 1 ? 'needs' : 'need'} a second yes. If the client clearly meant it, press Confirm.</p>` : ''}
-  <div class="cols"><div>${[...sure, ...not].map(row).join('') || '<p>No clear phrases were found. Use the questions to start the conversation.</p>'}</div>
-  <div><h3>Never mentioned</h3>${st.decisions.filter(d => d.missing).map(d => `<div class="item" style="grid-template-columns:86px 1fr"><b class="tag lm">Missing</b><div><b>${missingName(d)}</b></div></div>`).join('') || '<p class="grey">Nothing is missing.</p>'}</div></div>
+  ${st.conflicts.length ? `<div class="box stack conflicts"><h3>Conflicts that need a decision</h3><p class="small">The client asked for both sides, but they cannot both hold in full. Nothing is dropped. The client decides which side comes first.</p>${st.conflicts.map(c => `<div class="item" style="grid-template-columns:86px 1fr"><b class="tag lx">Conflict</b><div><b>${esc(c.title)}</b><p>${c.quotes.map(q => `<q class="q">${esc(q)}</q>`).join(' <span class="grey">and</span> ')}</p><p class="small grey">${esc(c.why)}</p></div></div>`).join('')}</div>` : ''}
+  <div class="cols"><div>${[...sure, ...not.filter(isWanted), ...not.filter(i => !isWanted(i))].map(row).join('') || '<p>No clear phrases were found. Use the questions to start the conversation.</p>'}</div>
+  <div><h3>Never mentioned</h3>${st.decisions.filter(d => d.missing).map(d => `<div class="item" style="grid-template-columns:86px 1fr"><b class="tag lm">Missing</b><div><b>${missingName(d)}</b></div></div>`).join('') || '<p class="grey">Nothing is missing.</p>'}${st.large ? `<p class="small grey" style="margin-top:8px">Does not apply to a system like this: ${R.NOT_FOR_LARGE.toLowerCase()}.</p>` : ''}${asked.length ? `<h3 style="margin-top:18px">The client asks you</h3><p class="small grey">Answer these in your quote. They are not a deadline or a budget.</p><ul class="asks">${asked.map(a => `<li><q class="q">${esc(a.quote)}</q></li>`).join('')}</ul>` : ''}</div></div>
   <div class="box stack"><h3>Did it miss something?</h3><p class="small">Select words in the original message, or type them exactly as the client wrote them.</p>
-  <div class="row"><input type="text" id="pick" aria-label="The client’s exact words" value="${esc(S.pick.text)}" style="flex:1 1 240px;width:auto"><select id="picktopic" aria-label="What it is about">${R.TEMPLATES[S.type].map(d => `<option value="${d.id}" ${S.pick.topic === d.id ? 'selected' : ''}>${d.title}</option>`).join('')}</select><button data-do="pick">Check these words</button></div>
+  <div class="row"><input type="text" id="pick" aria-label="The client’s exact words" value="${esc(S.pick.text)}" style="flex:1 1 240px;width:auto"><select id="picktopic" aria-label="What it is about">${allDecisions().map(d => `<option value="${d.id}" ${S.pick.topic === d.id ? 'selected' : ''}>${d.title}</option>`).join('')}</select><button data-do="pick">Check these words</button></div>
   ${S.errors.pick ? `<p class="error" role="alert">${esc(S.errors.pick)}</p>` : ''}</div>`;
 }
 const missingName = d => d.partial && d.id === 'page_list' ? 'Other pages: are these all of them?' : d.partial && d.id === 'content' ? 'Who writes the text' : d.title;
 
 function questionsView(st) {
-  const shown = S.all ? st.questions : st.questions.slice(0, 5), card = (q, n) => {
-    const a = S.answers[q.key], open = d => R.TEMPLATES[S.type].find(x => x.id === d)?.title.toLowerCase();
+  const list = forClient(st), own = st.questions.length - list.length, shown = S.all ? list : list.slice(0, 5), card = (q, n) => {
+    const a = S.answers[q.key], open = d => allDecisions().find(x => x.id === d)?.title.toLowerCase();
     const affects = q.d.changes.filter(c => st.decisions.some(d => d.id === c && !d.done));
     const clean = q.items.filter(i => i.firm);
     if (a?.kind === 'builder') return `<div class="question"><h3>${n}. ${esc(q.d.title)}: ${a.none ? 'you suggest leaving this out' : 'the client left this to you'}</h3><p class="small grey">${a.none ? 'It counts once the client agrees that this job does not need it.' : '“You decide” is permission, not a decision. Write your choice, then get the client’s OK.'}</p>
       <div class="row"><input type="text" id="c-${q.key}" data-draft="${q.key}" aria-label="Your choice" value="${esc(S.drafts[q.key] ?? a.text)}" placeholder="For example: no care after launch"><button data-do="choice" data-k="${q.key}">${a.text ? 'Change my choice' : 'Save my choice'}</button>
       ${a.text ? `<button class="main" data-do="agreed" data-k="${q.key}">The client said OK</button>` : ''}<button class="plain" data-do="clear" data-k="${q.key}">Undo</button></div>${a.text ? '<p class="small" style="margin-top:8px"><b class="tag lu">Waiting for the client’s OK</b></p>' : ''}${err(q.key)}</div>`;
     return `<div class="question"><h3>${n}. ${esc(q.q)}</h3>
-      <p class="small grey">${q.d.title}${S.type === 'website' ? `. ${q.d.reason} Score ${q.score}: ${q.d.split} for how far apart the results are${affects.length ? `, plus ${Math.min(3, affects.length)} because it can change ${affects.map(open).join(', ')}` : ''}` : ''}</p>
+      <p class="small grey">${q.conflict ? '<b class="tag lx">Conflict</b> ' : ''}${q.conflict ? esc(q.conflict.title) : q.d.title}${S.type === 'website' ? `. ${q.d.reason} Score ${q.score}: ${q.d.split} for how far apart the results are${affects.length ? `, plus ${Math.min(3, affects.length)} because it can change ${affects.map(open).join(', ')}` : ''}` : ''}</p>
       ${clean.length ? `<div class="row"><span class="small">The message already says this. Did the client clearly mean it?</span>${clean.map(i => `<button class="sm" data-do="confirm" data-k="${i.id}">Confirm “${esc(i.quote)}”</button>`).join('')}</div>` : ''}
       ${q.a ? `<div class="row"><span class="small">Possible readings:</span>${[q.a, q.b].map(v => q.pick.includes(v) ? `<button class="sm opt" data-do="option" data-k="${q.key}" data-v="${esc(v)}">${esc(v)}</button>` : `<span class="small grey">${esc(v)}${v === q.a && !q.pick.length ? ', or' : ''}</span>`).join('')}</div>` : ''}
       <div class="row"><input type="text" id="a-${q.key}" data-draft="${q.key}" aria-label="What the client said" value="${esc(S.drafts[q.key])}" placeholder="Neither? Write what the client said"><button data-do="answer" data-k="${q.key}">Save answer</button><button class="plain" data-do="decide" data-k="${q.key}">Client said “you decide”</button>${!['budget', 'approval', 'care'].includes(q.d.id) || S.type !== 'website' ? '' : `<button class="plain" data-do="none" data-k="${q.key}">Not needed for this job</button>`}</div>${err(q.key)}</div>`;
   };
   const done = Object.entries(S.answers).filter(([, a]) => a.kind === 'client' || a.ok), pending = Object.values(S.answers).filter(a => a.kind === 'builder' && a.text && !a.ok).length;
-  return `<h2 id="h" tabindex="-1">${st.questions.length ? 'Ask the client' : 'No questions left'}</h2>
-  ${st.questions.length ? `<div class="row"><button class="main" data-do="copyq">Copy ${st.questions.length > 5 && !S.all ? 'these five questions' : 'these questions'}</button><label>Answers came by <select id="source" data-change="source">${SOURCES.map(s => `<option ${s === S.source ? 'selected' : ''}>${s}</option>`).join('')}</select></label>${pending > 1 ? `<button data-do="agreedall">The client said OK to all ${pending} suggestions</button>` : ''}</div>
+  return `<h2 id="h" tabindex="-1">${list.length ? 'Ask the client' : own ? 'Nothing left to ask the client' : 'No questions left'}</h2>
+  ${own ? `<div class="box row"><span>${own} clear ${own === 1 ? 'point needs' : 'points need'} your own Confirm, not a question to the client.</span><button class="sm" data-do="view" data-k="review">Go to Review</button></div>` : ''}${list.length ? `<div class="row"><button class="main" data-do="copyq">Copy ${list.length > 5 && !S.all ? 'these five questions' : 'these questions'}</button><label>Answers came by <select id="source" data-change="source">${SOURCES.map(s => `<option ${s === S.source ? 'selected' : ''}>${s}</option>`).join('')}</select></label>${pending > 1 ? `<button data-do="agreedall">The client said OK to all ${pending} suggestions</button>` : ''}</div>
   <details class="box" ${S.reply || S.matches ? 'open' : ''}><summary><b>Paste the client’s whole reply</b></summary><div class="stack" style="margin-top:12px"><textarea id="reply" rows="4" aria-label="The client’s reply" maxlength="${MAX}">${esc(S.reply)}</textarea>
     <div class="row"><button data-do="match">Match to questions</button>${S.text === SAMPLES.bakery[1] ? '<button class="sm" data-do="samplereply">Use a sample reply</button>' : ''}</div>${err('reply')}${S.matches ? matchList(st) : ''}</div></details>
-  ${shown.map((q, i) => card(q, i + 1)).join('')}${st.questions.length > 5 ? `<button data-do="all">${S.all ? 'Show only the first five' : `Show all ${st.questions.length}`}</button>` : ''}` : '<p>Every open point has an answer. Go to the brief to check and copy it.</p>'}
+  ${shown.map((q, i) => card(q, i + 1)).join('')}${list.length > 5 ? `<button data-do="all">${S.all ? 'Show only the first five' : `Show all ${list.length}`}</button>` : ''}` : own ? '' : '<p>Every open point has an answer. Go to the brief to check and copy it.</p>'}
   <details class="box"><summary><b>All ${st.decisions.length} decisions</b></summary><table style="margin-top:10px"><tr><th>Decision</th><th>Status</th></tr>${st.decisions.map(d => `<tr><td>${d.title}</td><td>${d.done ? `<b>${d.status}</b>` : d.status}</td></tr>`).join('')}</table></details>
-  ${done.length ? `<h3>Answers so far</h3>${done.map(([k, a]) => `<div class="item" style="grid-template-columns:150px 1fr auto"><b>${title(k.split(':')[0])}</b><div><q class="q">${esc(a.text)}</q><p class="small grey">${esc(sourceOf(a))}</p></div><button class="sm" data-do="clear" data-k="${k}">Change</button></div>`).join('')}` : ''}`;
+  ${done.length ? `<h3>Answers so far</h3>${done.map(([k, a]) => `<div class="item" style="grid-template-columns:150px 1fr auto"><b>${title(k.split(':')[0])}</b><div>${conflictOf(k) ? `<span class="small">${esc(conflictOf(k).title)}: </span>` : ''}<q class="q">${esc(a.text)}</q><p class="small grey">${esc(sourceOf(a))}</p></div><button class="sm" data-do="clear" data-k="${k}">Change</button></div>`).join('')}` : ''}`;
 }
+const conflictOf = k => R.conflicts(S.text).find(c => c.key === k);
 const err = k => S.errors[k] ? `<p class="error" role="alert" style="margin-top:8px">${esc(S.errors[k])}</p>` : '';
 const sourceOf = a => a.kind === 'builder' ? `${a.none ? 'Not needed' : 'Builder’s choice'}, agreed by the client, by ${a.source}` : `Client, by ${a.source}`;
-const matchList = st => `<p>Check each match before saving.</p>${S.matches.map((m, i) => `<div class="item" style="grid-template-columns:1fr auto"><div><q class="q">${esc(m.quote)}</q>${m.problem ? `<p class="small" style="color:#8A3D00">${esc(m.problem)}</p>` : ''}</div><select aria-label="Answers which question" data-change="match" data-i="${i}" id="match-${i}"><option value="">Do not use</option>${st.questions.map(q => `<option value="${q.key}" ${q.key === m.key ? 'selected' : ''}>${esc(q.key.includes(':') ? q.d.title + ': ' + (q.items[0]?.quote || '').slice(0, 24) : q.d.title)}</option>`).join('')}</select></div>`).join('')}<button class="main" data-do="savematches">Save these answers</button>`;
+const matchList = st => `<p>Check each match before saving.</p>${S.matches.map((m, i) => `<div class="item" style="grid-template-columns:1fr auto"><div><q class="q">${esc(m.quote)}</q>${m.problem ? `<p class="small" style="color:#8A3D00">${esc(m.problem)}</p>` : ''}</div><select aria-label="Answers which question" data-change="match" data-i="${i}" id="match-${i}"><option value="">Do not use</option>${st.questions.map(q => `<option value="${q.key}" ${q.key === m.key ? 'selected' : ''}>${esc(q.conflict ? 'Conflict: ' + q.conflict.title : q.key.includes(':') ? q.d.title + ': ' + (q.items[0]?.quote || '').slice(0, 24) : q.d.title)}</option>`).join('')}</select></div>`).join('')}<button class="main" data-do="savematches">Save these answers</button>`;
 
 // ---------- Two builders ----------
-const PAIRS = { order: ['Message us', ['Cart', 'Payment', 'Order list']], booking: ['Contact to book', ['Calendar', 'Booking list']], payment: ['Payment link', ['Payment', 'Order list']], login: ['Staff log in', ['Sign up', 'My account']], dashboard: ['', ['Admin']], donations: ['Bank details', ['Donate', 'Receipt']] };
+const PAIRS = { order: ['Message us', ['Cart', 'Payment', 'Order list']], booking: ['Contact to book', ['Calendar', 'Booking list']], payment: ['Payment link', ['Payment', 'Order list']], login: ['Staff log in', ['Sign up', 'My account']], signin: ['', []],  dashboard: ['', ['Admin']], donations: ['Bank details', ['Donate', 'Receipt']] };
 
 function twoSites(st) {
   const answer = k => { const a = S.answers[k]; return a && (a.kind === 'client' || a.ok) ? R.clean(a.text) : ''; };
   const listed = answer('page_list'), fromAnswer = listed ? R.findPhrases(S.answers.page_list.text).filter(p => p.topic === 'page_list').flatMap(p => R.splitList(S.answers.page_list.text.slice(p.start, p.end))) : [];
   const names = (st.names.length ? st.names : fromAnswer.filter(n => !/\d|only|page/i.test(n))).map(n => n[0].toUpperCase() + n.slice(1));
-  const a = names.length ? [...names] : ['Home'], b = names.length ? [...names] : ['Home', 'About', 'Services', 'Contact'];
+  const a = names.length ? [...names] : ['Home'], b = names.length ? [...names] : ['Home', 'About', 'Contact'];
   if (listed && !names.length) { b.length = 0; b.push(...a); }
   if (listed && names.length) for (const n of R.pagesIn(listed)) if (!names.some(x => R.clean(x) === n)) { const t = n[0].toUpperCase() + n.slice(1); a.push(t); b.push(t); }
+  // An app is used through screens, so "Services" and "About" would be odd guesses.
+  if (!names.length && !listed && R.isApp(S.items)) {
+    const first = S.items.some(i => i.name === 'overview' && i.side !== 'out') ? 'Dashboard' : 'Home';
+    a.splice(0, a.length, first); b.splice(0, b.length, first, 'Reports', 'Settings');
+  }
   const buttonA = [], buttonB = [], own = [];
   const topics = new Set(S.items.filter(i => i.topic === 'features' && i.side !== 'out').map(i => i.name));
   for (const t of topics) {
     if (t === 'blog' && S.items.some(i => i.name === 'blog' && i.label === 'unclear')) { if (!listed) b.push('Blog'); else if (/\bblog\b/.test(listed) && !/\bno blog|without/.test(listed)) { a.push('Blog'); b.push('Blog'); } continue; }
+    if (t === 'login' && S.items.some(i => i.name === t && R.forUsers(i.quote))) {        // users log in; the open point is sharing
+      a.push('Sign up', 'My account'); b.push('Sign up', 'My account');
+      const k = answer('features:login'); if (!k) b.push('Shared account'); else if (/share|several|family|together/.test(k)) { a.push('Shared account'); b.push('Shared account'); }
+      continue;
+    }
     const pair = PAIRS[t]; if (!pair) continue;
     const said = answer('features:' + t), item = S.items.find(i => i.name === t);
     const known = said || (item.label === 'confirmed' ? R.clean(item.quote) : '');
@@ -174,34 +191,39 @@ function drawSite(pages, buttons, one, extra) {
 }
 
 function sitesView(st) {
-  const t = twoSites(st), open = st.decisions.filter(d => !d.done), count = p => t.one ? '1 page' : `${p.length} ${p.length === 1 ? 'page' : 'pages'}`;
+  const t = twoSites(st), open = st.decisions.filter(d => !d.done), count = p => t.one ? '1 page' : `${p.length} ${R.isApp(S.items) ? 'screen' : 'page'}${p.length === 1 ? '' : 's'}`;
   return `<h2 id="h" tabindex="-1">${st.ready ? 'Both builders would now deliver the same job' : 'Two honest builders, one message'}</h2>
-  <p>${st.ready ? 'Every decision has a written outcome that the client agreed to. The fonts may still differ, but not the work.' : 'Both of these fit everything the client has said so far. They are possible readings, not part of the brief. Each answer removes a difference.'}</p>
-  <div class="sites"><div><h3>Builder A: ${count(t.a)}</h3>${drawSite(t.a, t.buttonA, t.one, [])}</div><div class="eq" role="img" aria-label="${st.ready ? 'the same' : 'different'}">${st.ready ? '=' : '≠'}</div><div><h3>Builder B: ${count(t.b)}</h3>${drawSite(t.b, t.buttonB, t.one, t.b.filter(p => !t.a.includes(p)))}</div></div>
+  <p>${st.ready ? 'Every decision has a written outcome that the client agreed to. The fonts may still differ, but not the work.' : 'These are guesses, not facts. Two imaginary builders fill the gaps in the message in different ways, and both still fit what the client said. Nothing here goes into the brief. Each answer removes a difference.'}</p>
+  ${st.large ? '' : `<div class="sites"><div><h3>Builder A${st.ready ? '' : ' guesses'}: ${count(t.a)}</h3>${drawSite(t.a, t.buttonA, t.one, [])}</div><div class="eq" role="img" aria-label="${st.ready ? 'the same' : 'different'}">${st.ready ? '=' : '≠'}</div><div><h3>Builder B${st.ready ? '' : ' guesses'}: ${count(t.b)}</h3>${drawSite(t.b, t.buttonB, t.one, t.b.filter(p => !t.a.includes(p)))}</div></div>`}
   ${t.own.length ? `<p class="note">Cannot be drawn, so here are the client’s own words: ${t.own.map(o => `<q class="q">${esc(o)}</q>`).join(', ')}</p>` : ''}
-  ${open.length ? `<h3>What could still differ</h3><div class="scroll"><table><tr><th>Decision</th><th>Builder A may think</th><th>Builder B may think</th><th class="num">Score</th></tr>${open.map(d => `<tr><td><b>${d.title}</b></td><td>${d.a}</td><td>${d.b}</td><td class="num">${d.score}</td></tr>`).join('')}</table></div>
+  ${open.length ? `<h3>What could still differ</h3><div class="scroll" tabindex="0" role="region" aria-label="What could still differ"><table><tr><th>Decision</th><th>Builder A might guess</th><th>Builder B might guess</th><th class="num">Score</th></tr>${forClient(st).filter(q => !q.refusal).map(q => `<tr><td><b>${q.conflict ? esc(q.conflict.title) : q.d.title}</b>${q.conflict ? '' : q.d.id === 'features' && q.items[0] ? `<br><q class="q small">${esc(q.items[0].quote)}</q>` : ''}</td><td>${esc(q.a || q.d.a)}</td><td>${esc(q.b || q.d.b)}</td><td class="num">${q.score}</td></tr>`).join('')}</table></div>
   <details><summary>How the score works</summary><p class="small" style="margin-top:8px">Points for how far apart the two results are (1 to 3), plus one for each open decision it could change, up to 3. Every link counts the same, because there is no evidence yet for weighting them. The numbers were set by hand as a rule of thumb. They are not a proven measure.</p><ul class="small">${st.decisions.map(d => `<li><b>${d.title}:</b> ${d.reason}</li>`).join('')}</ul></details><button data-do="view" data-k="questions">Go to the questions</button>` : ''}`;
 }
 
 // ---------- Brief ----------
 function briefRows(st) {
-  const rows = [], line = i => ({ kind: i.edited !== undefined ? 'edited' : 'sure', id: i.id, text: i.edited ?? i.quote, as: side(i) + year(i.topic, i.quote) });
-  const mineOf = d => S.items.filter(i => d ? i.topic === d.id || (d.id === 'features' && !R.TEMPLATES[S.type].some(x => x.id === i.topic) && i.topic !== 'deliverable') : i.topic === 'deliverable');
+  const asks = R.clientAsks(S.text), rows = [], line = i => ({ kind: i.edited !== undefined ? 'edited' : 'sure', id: i.id, text: i.edited ?? i.quote, as: side(i) + year(i.topic, i.quote) });
+  const mineOf = d => S.items.filter(i => d ? i.topic === d.id || (d.id === 'features' && !allDecisions().some(x => x.id === i.topic) && i.topic !== 'deliverable') : i.topic === 'deliverable');
   const lines = items => items.filter(i => i.label === 'confirmed' || i.edited !== undefined).map(line);
   rows.push({ id: 'project', title: 'Project', lines: [...lines(mineOf(null)), ...mineOf(null).filter(i => i.label !== 'confirmed' && i.edited === undefined).map(i => ({ kind: 'open', quotes: [i.quote] }))] });
   for (const d of st.decisions) {
     const out = lines(mineOf(d));
-    for (const [k, a] of Object.entries(S.answers)) if (k.split(':')[0] === d.id && (a.kind === 'client' || a.ok)) out.push({ kind: 'answer', text: a.text, as: (t => t === 'Included' ? '' : t + '. ')(a.none || a.kind === 'builder' ? 'Included' : R.standsAs({ topic: d.id, quote: a.text, side: 'in' })) + (year(d.id, a.text) ? year(d.id, a.text).slice(2) + '. ' : ''), about: S.items.filter(i => k.startsWith('features:') && (i.name === k.split(':')[1] || i.id === k.split(':')[1]) && i.label !== 'confirmed').map(i => i.quote)[0], source: sourceOf(a) });
-    for (const q of st.questions.filter(q => q.d.id === d.id)) out.push({ kind: 'open', quotes: q.items.filter(i => i.edited === undefined).map(i => i.quote), wait: S.answers[q.key]?.text });
+    for (const [k, a] of Object.entries(S.answers)) if (k.split(':')[0] === d.id && (a.kind === 'client' || a.ok)) out.push({ kind: 'answer', text: a.text, as: (t => t === 'Included' ? '' : t + '. ')(a.none || a.kind === 'builder' ? 'Included' : R.standsAs({ topic: d.id, quote: a.text, side: 'in' })) + (year(d.id, a.text) ? year(d.id, a.text).slice(2) + '. ' : ''), about: S.items.filter(i => k.startsWith('features:') && (i.name === k.split(':')[1] || i.id === k.split(':')[1]) && i.label !== 'confirmed').map(i => i.quote)[0], conflict: conflictOf(k), source: sourceOf(a) });
+    for (const q of st.questions.filter(q => q.d.id === d.id && !q.conflict)) out.push({ kind: 'open', ask: q.q, wanted: q.items.length > 0 && q.items.every(isWanted), quotes: q.items.filter(i => i.edited === undefined).map(i => i.quote), wait: S.answers[q.key]?.text });
+    const estimate = { deadline: ['Development time', 'No deadline was given. The client wants your estimate of the time.'], budget: ['Cost', 'No budget was given. The client wants your estimate of the cost.'] }[d.id];
+    if (estimate && !d.done && asks.some(a => a.about === estimate[0])) { const o = out.find(l => l.kind === 'open' && !l.quotes.length); if (o) o.hint = estimate[1]; }
     rows.push({ id: d.id, title: d.title, lines: out });
   }
+  const fights = st.questions.filter(q => q.conflict);
+  if (fights.length) rows.splice(2, 0, { id: 'conflicts', title: 'Conflicts to settle', lines: fights.map(q => ({ kind: 'open', ask: q.q, quotes: q.conflict.quotes, hint: `${q.conflict.title}. ${q.conflict.why} ${q.conflict.q}`, wait: S.answers[q.key]?.text })) });
+  if (asks.length) rows.push({ id: 'proposal', title: 'Proposal information requested', lines: asks.map(a => ({ kind: 'ask', text: a.quote, about: a.about })) });
   rows.forEach(r => (S.notes[r.id] || []).forEach((text, n) => r.lines.push({ kind: 'note', text, n })));
   return rows;
 }
 
 function briefView(st) {
-  const show = (r, l) => l.kind === 'open' ? `<div class="line"><b class="tag lm">To be confirmed</b> ${l.quotes.map(x => `<q class="u">${esc(x)}</q>`).join(' ')}${l.wait ? ` <span class="small">Your choice, waiting for OK: ${esc(l.wait)}</span>` : ''}</div>`
-    : l.kind === 'answer' ? `<div class="line">${l.about ? `<q class="q">${esc(l.about)}</q>: ` : ''}<q class="c">${esc(l.text)}</q><div class="row small"><b class="tag lc">Confirmed</b><span class="grey">${esc(l.as + l.source)}</span></div></div>`
+  const show = (r, l) => l.kind === 'ask' ? `<div class="line"><q class="q">${esc(l.text)}</q><div class="row small grey">${l.about === 'Other' ? '' : l.about + '. '}You answer this in your quote</div></div>` : l.kind === 'open' ? `<div class="line">${l.wanted ? '' : '<b class="tag lm">To be confirmed</b> '}${l.quotes.map(x => `<q class="${l.wanted ? 'w' : 'u'}">${esc(x)}</q>`).join(l.wanted ? ', ' : ' ')}${l.wanted ? `<div class="row small"><b class="tag lw">Requested</b><span class="grey">Details open: ${esc(l.ask)}</span></div>` : ''}${l.hint ? `<p class="small grey">${esc(l.hint)}</p>` : ''}${l.wait ? ` <span class="small">Your choice, waiting for OK: ${esc(l.wait)}</span>` : ''}</div>`
+    : l.kind === 'answer' ? `<div class="line">${l.conflict ? l.conflict.quotes.map(q => `<q class="q">${esc(q)}</q>`).join(' and ') + ': ' : l.about ? `<q class="q">${esc(l.about)}</q>: ` : ''}<q class="c">${esc(l.text)}</q><div class="row small"><b class="tag lc">Confirmed</b><span class="grey">${esc(l.as + l.source)}</span></div></div>`
     : `<div class="line"><textarea rows="1" id="e-${l.id || r.id + l.n}" data-edit="${l.id || ''}" data-note="${r.id}" data-n="${l.n ?? ''}" aria-label="${esc(r.title)} line">${esc(l.text)}</textarea><div class="row small">${l.kind === 'sure' ? `<b class="tag lc">Confirmed</b><span class="grey">${esc(l.as)}. The client’s words</span>` : `<b class="tag ln">Builder’s note</b><span class="grey">Not said by the client</span>${l.kind === 'edited' ? `<button class="sm" data-do="restore" data-k="${l.id}">Put the client’s words back</button>` : `<button class="sm" data-do="dropnote" data-k="${r.id}" data-n="${l.n}">Delete note</button>`}`}</div></div>`;
   const list = checklist(st);
   return `<h2 id="h" tabindex="-1">Brief: ${st.ready ? 'ready to build from' : 'draft'}</h2>
@@ -210,32 +232,39 @@ function briefView(st) {
   <div class="brief"><div>${briefRows(st).map(r => `<div class="brow"><b>${r.title}</b><div>${r.lines.map(l => show(r, l)).join('') || '<p class="grey">Nothing stated.</p>'}<button class="plain small" data-do="addnote" data-k="${r.id}" id="n-${r.id}" aria-label="Add a note to ${esc(r.title)}">Add a note</button></div></div>`).join('')}</div>
   <div class="box"><h3>Deliverables checklist</h3><ul class="check">${list.sure.map(x => `<li><label><input type="checkbox" id="t-${esc(x)}" data-tick="${esc(x)}" ${S.ticks[x] ? 'checked' : ''}><span>${esc(x)}</span></label></li>`).join('') || '<li class="grey">Nothing is confirmed yet.</li>'}</ul>
   ${list.theirs.length ? `<h3 style="margin-top:14px">From the client, not built</h3><ul class="check">${list.theirs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
-  ${list.wait.length ? `<h3 style="margin-top:14px">Waiting for the client</h3><ul class="check">${list.wait.map(x => `<li class="wait">${esc(x)}</li>`).join('')}</ul>` : ''}</div></div>`;
+  ${list.detail.length ? `<h3 style="margin-top:14px">Requested, details to clarify</h3><ul class="check">${list.detail.map(x => `<li class="wait">${esc(x)}</li>`).join('')}</ul>` : ''}
+  ${list.wait.length ? `<h3 style="margin-top:14px">Not decided yet</h3><ul class="check">${list.wait.map(x => `<li class="wait">${esc(x)}</li>`).join('')}</ul>` : ''}</div></div>`;
 }
 
 const fromClient = i => /^Client/.test(R.standsAs(i));             // not work for the builder
+const low = t => /^Google/.test(t) ? t : t[0].toLowerCase() + t.slice(1);
 function checklist(st) {
   const sure = S.items.filter(i => i.label === 'confirmed' && i.side === 'in' && ['page_list', 'features', 'content', 'domain', 'deliverable'].includes(i.topic) && !fromClient(i))
     .flatMap(i => i.topic === 'page_list' && st.names.length ? (/\d|only|three|two|four|five|six/i.test(i.quote) ? [] : R.splitList(i.quote).map(n => n[0].toUpperCase() + n.slice(1) + ' page')) : [i.quote]);
   for (const [k, a] of Object.entries(S.answers)) if (/^(features|content|domain|page_list|deliverables)/.test(k) && !fromClient({ topic: k, quote: a.text, side: 'in' }) && (a.kind === 'client' || a.ok) && !/^(no\b|none|client chose: no\b)/i.test(a.text)) {
     if (k === 'page_list' && st.names.length) continue;            // the named pages are already listed
     const about = k.startsWith('features:') && S.items.find(i => i.label !== 'confirmed' && (i.name === k.split(':')[1] || i.id === k.split(':')[1]));
-    sure.push((about ? about.quote + ': ' : '') + a.text);
+    const fight = conflictOf(k);
+    sure.push((fight ? fight.title + ': ' : about ? about.quote + ': ' : '') + a.text);
   }
+  const wanted = S.items.filter(i => isWanted(i) && !st.isAnswered(i)), style = wanted.filter(i => i.topic === 'look');
+  for (const i of wanted) if (i.topic !== 'look') sure.push(i.quote + ' (details open)');
+  if (style.length) sure.push(`Look: ${style.map(i => i.quote).join(', ')} (details open)`);
   const theirs = [...S.items.filter(i => i.label === 'confirmed' && fromClient(i)).map(i => i.quote), ...Object.entries(S.answers).filter(([k, a]) => a.kind === 'client' && fromClient({ topic: k, quote: a.text, side: 'in' })).map(([, a]) => a.text)];
-  return { sure: [...new Set(sure)], theirs: [...new Set(theirs)], wait: st.questions.map(q => q.items[0] && q.d.id === 'features' ? `${q.d.title}: ${q.items[0].quote}` : q.d.partial ? '' : missingName(st.decisions.find(d => d.id === q.d.id))) .filter(Boolean) };
+  return { sure: [...new Set(sure)], theirs: [...new Set(theirs)], detail: st.questions.filter(q => q.items.length && q.items.every(isWanted)).map(q => `${q.d.id === 'look' ? 'Look' : q.items[0].quote}: ${low(q.a)}, or ${low(q.b)}?`),
+    wait: st.questions.filter(q => !(q.items.length && q.items.every(isWanted))).map(q => q.conflict ? `Conflict: ${q.conflict.title}` : q.items[0] && q.d.id === 'features' ? `${q.d.title}: ${q.items[0].quote}` : q.d.partial ? '' : missingName(st.decisions.find(d => d.id === q.d.id))) .filter(Boolean) };
 }
 
 function briefText(st) {
   const out = [`PROJECT BRIEF (${st.ready ? 'ready' : st.core && S.type === 'website' ? 'core settled, not ready' : 'draft'})`, ''];
   for (const r of briefRows(st)) {
     out.push(r.title.toUpperCase());
-    for (const l of r.lines.filter(l => l.kind === 'open' || l.text.trim())) out.push(l.kind === 'open' ? `- To be confirmed${l.quotes.length ? ': ' + l.quotes.map(x => `“${x}”`).join(', ') : ''}${l.wait ? ` (builder suggests: ${l.wait})` : ''}` : l.kind === 'answer' ? `- ${l.about ? `“${l.about}”: ` : ''}“${l.text}” [${l.as}${l.source}]` : l.kind === 'sure' ? `- “${l.text}” [Confirmed. ${l.as}]` : `- ${l.text} [Builder’s note, not said by the client]`);
+    for (const l of r.lines.filter(l => l.kind === 'open' || l.text.trim())) out.push(l.kind === 'ask' ? `- “${l.text}” [${l.about === 'Other' ? '' : l.about + '. '}For your quote]` : l.kind === 'open' ? l.wanted ? `- ${l.quotes.map(x => `“${x}”`).join(', ')} [Requested. Details open: ${l.ask}]${l.wait ? ` (builder suggests: ${l.wait})` : ''}` : `- To be confirmed${l.hint ? '. ' + l.hint : ''}${l.quotes.length ? ': ' + l.quotes.map(x => `“${x}”`).join(', ') : ''}${l.wait ? ` (builder suggests: ${l.wait})` : ''}` : l.kind === 'answer' ? `- ${l.conflict ? l.conflict.quotes.map(q => `“${q}”`).join(' and ') + ': ' : l.about ? `“${l.about}”: ` : ''}“${l.text}” [${l.as}${l.source}]` : l.kind === 'sure' ? `- “${l.text}” [Confirmed. ${l.as}]` : `- ${l.text} [Builder’s note, not said by the client]`);
     if (!r.lines.some(l => l.kind === 'open' || l.text.trim())) out.push('- Nothing stated');
     out.push('');
   }
   const list = checklist(st);
-  return out.concat('CHECKLIST', ...list.sure.map(x => `[${S.ticks[x] ? 'x' : ' '}] ${x}`), ...list.theirs.map(x => `[-] ${x} (from the client)`), ...list.wait.map(x => `[?] ${x} (waiting for the client)`)).join('\n');
+  return out.concat('CHECKLIST', ...list.sure.map(x => `[${S.ticks[x] ? 'x' : ' '}] ${x}`), ...list.theirs.map(x => `[-] ${x} (from the client)`), ...list.detail.map(x => `[?] ${x} (requested, detail to clarify)`), ...list.wait.map(x => `[?] ${x} (not decided yet)`)).join('\n');
 }
 
 async function copy(text, done) {
@@ -299,7 +328,7 @@ const actions = {
     draw();
   },
   all() { S.all = !S.all; draw(); },
-  copyq() { const st = now(), l = S.all ? st.questions : st.questions.slice(0, 5); copy(`Hi! Before I start, could you help me with ${l.length === 1 ? 'one question' : `these ${l.length} questions`}?\n\n${l.map((q, i) => `${i + 1}. ${S.answers[q.key]?.text ? `${q.d.title}: ${S.answers[q.key].none ? 'I suggest we leave it out of this job' : 'I suggest: ' + S.answers[q.key].text}. Is that OK?` : q.q}`).join('\n')}\n\nIf none of these fits, tell me in your own words.`, 'Questions copied'); },
+  copyq() { const st = now(), l = S.all ? forClient(st) : forClient(st).slice(0, 5); copy(`Hi! Before I start, could you help me with ${l.length === 1 ? 'one question' : `these ${l.length} questions`}?\n\n${l.map((q, i) => `${i + 1}. ${S.answers[q.key]?.text ? `${q.d.title}: ${S.answers[q.key].none ? 'I suggest we leave it out of this job' : 'I suggest: ' + S.answers[q.key].text}. Is that OK?` : q.q}`).join('\n')}\n\nIf none of these fits, tell me in your own words.`, 'Questions copied'); },
   option(e) { const before = now(); save(e.k, 'Client chose: ' + e.v); draw('#h'); progress(before); },
   answer(e) {
     const text = $('#a-' + CSS.escape(e.k)).value.trim(), problem = R.checkAnswer(decision(e.k), text, now().names), before = now();
@@ -338,7 +367,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-do]'
 $('#restart').addEventListener('click', () => { if (confirm('Start again? This clears the message, answers and notes.')) { S = fresh(); draw('#text'); } });
 document.addEventListener('input', e => {
   const t = e.target;
-  if (t.id === 'text') { S.text = t.value; $('#count').textContent = `${t.value.length} of ${MAX} characters`; }
+  if (t.id === 'text') { S.text = t.value; $('#count').textContent = `${t.value.length} of ${MAX} characters${t.value.length >= MAX ? '. Anything longer was cut off, so check the end' : ''}`; }
   if (t.id === 'reply') S.reply = t.value;
   if (t.dataset.draft) S.drafts[t.dataset.draft] = t.value;
 });

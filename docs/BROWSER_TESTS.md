@@ -1,6 +1,6 @@
-# Browser tests: 41 of 41 passed
+# Browser tests: 44 of 44 passed
 
-Written by `tests/browser/walkthrough.py` from a run on 01 January 2027, 08:46 UTC, in Chromium 159.0.8154.112.
+Written by `tests/browser/walkthrough.py` from a run on 01 January 2027, 09:58 UTC, in Chromium 159.0.8154.112.
 
 **What this does not show:** a small program stood in for Gemini, so these results say nothing about how well the real AI marks phrases. No person took part. See `USER_TEST.md` for that.
 
@@ -12,7 +12,7 @@ Written by `tests/browser/walkthrough.py` from a run on 01 January 2027, 08:46 U
 | 2 | Paste nonsense | A message says it is not a project request | Pass |
 | 3 | Review the nonsense anyway | Nothing is settled, and the page does not break | Pass |
 | 4 | Open every tab with no information | No blank page and no script error | Pass |
-| 5 | Review 4,000 characters and open every tab | All tabs open | Pass |
+| 5 | Review 12,000 characters and open every tab | All tabs open | Pass |
 | 6 | Paste HTML with a script inside | It is shown as text and does not run | Pass |
 
 ## Private details
@@ -26,7 +26,7 @@ Written by `tests/browser/walkthrough.py` from a run on 01 January 2027, 08:46 U
 
 | # | What was done | What should happen | Result |
 |---|---|---|---|
-| 9 | Review the bakery message | 3 confirmed, 5 unclear, 7 missing, as in the Round 1 plan | Pass |
+| 9 | Review the bakery message | 3 confirmed, 5 open (2 requested, 3 unclear), 7 missing, as in the Round 1 plan | Pass |
 | 10 | The stand-in AI invents “secure payment gateway” | It appears nowhere | Pass |
 | 11 | Copy the questions | Five questions, most important first | Pass |
 | 12 | Answer the deadline with “soon” | Refused, with the reason | Pass |
@@ -89,8 +89,16 @@ Written by `tests/browser/walkthrough.py` from a run on 01 January 2027, 08:46 U
 | 39 | Brief on a 375-pixel screen | No sideways scrolling | Pass |
 | 40 | Paste to first Confirm with the keyboard only | Every step can be reached | Pass |
 
+## Requests that pull against each other
+
+| # | What was done | What should happen | Result |
+|---|---|---|---|
+| 41 | Ask for no login, and for past orders | A conflict shows both sentences and the reason | Pass |
+| 42 | Record which side the client chose | The conflict is settled and both sentences stay in the brief with the answer | Pass |
+| 43 | Review a 10,300-character request for a worldwide system on a phone | 8 conflicts, no questions about logo or pages, and nothing wider than the screen | Pass |
+
 ## Whole run
 
 | # | What was done | What should happen | Result |
 |---|---|---|---|
-| 41 | Script errors on any page | None | Pass |
+| 44 | Script errors on any page | None | Pass |

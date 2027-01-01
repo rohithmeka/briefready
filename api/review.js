@@ -2,7 +2,7 @@
 const TOPICS = ['deliverable', 'features', 'page_list', 'deadline', 'done', 'content', 'budget', 'look', 'domain', 'structure', 'approval', 'care', 'other'];
 const STANCES = ['wanted', 'refused', 'conditional', 'later', 'unsure'];
 const MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash'];   // the quickest first
-export const MAX = 4000;
+export const MAX = 12000;
 
 const schema = {
   type: 'object', required: ['items'],
@@ -68,7 +68,7 @@ export async function callGemini(prompt, text, format, each = 15000) {
 export const markPhrases = async text => {
   const { model, data } = await callGemini(PROMPT, '<message>\n' + text + '\n</message>', schema);
   const items = (Array.isArray(data.items) ? data.items : [])
-    .filter(i => typeof i?.quote === 'string' && TOPICS.includes(i.topic) && STANCES.includes(i.stance)).slice(0, 60)
+    .filter(i => typeof i?.quote === 'string' && TOPICS.includes(i.topic) && STANCES.includes(i.stance)).slice(0, 150)
     .map(i => ({ quote: i.quote, topic: i.topic, stance: i.stance, conflicts_with: [].concat(i.conflicts_with || []).filter(q => typeof q === 'string') }));
   return { model, items };
 };

@@ -56,13 +56,13 @@ If the AI is off or fails, the basic review runs in the browser. The word check 
 ## Test it
 
 ```
-npm test                    45 automatic tests
+npm test                    54 automatic tests
 npm run junk                3,000 random plays with junk answers
 npm run evaluate tune       20 messages used while building
 npm run evaluate unseen     10 messages kept aside until the rules were finished
 npm run evaluate mixed      10 mixed Hindi and English messages
 npm run evaluate fresh      10 messages written after the first fix
-python tests/browser/walkthrough.py            41 checks in a real browser (setup is at the top of the file)
+python tests/browser/walkthrough.py            44 checks in a real browser (setup is at the top of the file)
 npm run check-live https://your-site.vercel.app    checks the published site with the real Gemini
 ```
 
@@ -71,13 +71,16 @@ With a key set, `evaluate` also scores the full AI review and compares it with t
 ## Known limits
 
 - On first runs with the real Gemini, 5 of 33 open phrases were wrongly Confirmed (15%). The same AI with a plain "do not assume" prompt did it for 12 of 33. After the fixes, the same messages gave 0 of 36, but other wordings can still get through. Details are in `docs/SUBMISSION.md`.
+- The 50 labelled test messages are short chat-style requests. None is a long list. Long requests, tried on 1 January, showed faults that the scores had not. They are fixed and kept as tests, but other formats may show more.
+- BriefReady is made for websites and small web apps. For a large system it still sorts the request, but it does not judge whether the budget and time are realistic, or plan the architecture. It finds nine known kinds of conflict, such as “no login” with “customers see their past orders”. Other contradictions can be missed.
 - Word lists miss unusual wording. In the first run on unseen messages, the word check found 86% of the stated points, below the 90% target.
 - Cruel wording can still fool the code if the AI is wrong at the same moment. In the last fresh batch of 25 attack sentences, 16 got through on the first run. They are fixed, but new ones will exist.
 - The strict rule means some real requests stay Unclear and cost one extra question. That is the intended trade.
 - The labels for the test messages were written by the same author as the rules.
 - If someone records an answer the client never gave, the app cannot tell. It only shows how the answer arrived, such as WhatsApp or phone.
 - Mixed Hindi and English works in Roman letters only.
-- Projects that are not websites get a basic review: labels, quotes and five questions. No drawings and no Ready mark.
+- Logos, videos and other projects that are not websites or web apps get a basic review: labels, quotes and five questions. They get no drawings and no Ready mark. Very large systems get seven decisions, also without drawings or a Ready mark.
+- An automatic checker found no accessibility faults on 40 screens, and the site works with the keyboard alone. It has not been tried with a real screen reader yet.
 - The site has no limit on how often one visitor can use the AI. If the free quota runs out, the basic review takes over.
 
 ## Disclosure

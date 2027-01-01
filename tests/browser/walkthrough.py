@@ -39,9 +39,9 @@ async def main():
     check('0 of 11' in await state(), 'Review the nonsense anyway', 'Nothing is settled, and the page does not break')
     for v in ['questions', 'sites', 'brief']: await g.click('#tab-' + v)
     check(not errors, 'Open every tab with no information', 'No blank page and no script error')
-    await g.click('#restart'); await g.fill('#text', ('We need a website with a gallery, maybe later. ' * 90)[:4000]); await g.click('text=Continue'); await g.click(BASIC)
+    await g.click('#restart'); await g.fill('#text', ('We need a website with a gallery, maybe later. ' * 270)[:12000]); await g.click('text=Continue'); await g.click(BASIC)
     for v in ['questions', 'sites', 'brief']: await g.click('#tab-' + v)
-    check('Brief: draft' in await g.inner_text('#app'), 'Review 4,000 characters and open every tab', 'All tabs open')
+    check('Brief: draft' in await g.inner_text('#app'), 'Review 12,000 characters and open every tab', 'All tabs open')
     await g.click('#restart'); await g.fill('#text', 'Website for my shop <img src=x onerror="window.hacked=1">'); await g.click('text=Continue'); await g.click(BASIC)
     check(not await g.evaluate('window.hacked'), 'Paste HTML with a script inside', 'It is shown as text and does not run')
 
@@ -53,7 +53,7 @@ async def main():
 
     group = 'Bakery example, from paste to Ready'
     fake('mode/ok'); await sample('Bakery website', AI); t = await state()
-    check('3 confirmed' in t and '5 unclear' in t and '7 missing' in t, 'Review the bakery message', '3 confirmed, 5 unclear, 7 missing, as in the Round 1 plan')
+    check('3 confirmed' in t and '2 requested' in t and '3 unclear' in t and '7 missing' in t, 'Review the bakery message', '3 confirmed, 5 open (2 requested, 3 unclear), 7 missing, as in the Round 1 plan')
     check('payment gateway' not in await g.inner_text('#app'), 'The stand-in AI invents “secure payment gateway”', 'It appears nowhere')
     await g.click('#tab-questions'); await g.click('text=Copy these five questions'); c = await g.evaluate('navigator.clipboard.readText()')
     check('message you, pay on the website' in c and '5. ' in c and '6. ' not in c, 'Copy the questions', 'Five questions, most important first')
@@ -115,6 +115,18 @@ async def main():
         if text in await k.evaluate('document.activeElement.innerText || ""'): await k.keyboard.press('Enter'); return True
     done = [await tab_to(t) for t in ['Bakery website', 'Continue', 'Basic review', 'Confirm']]
     check(all(done) and '1 confirmed' in await k.inner_text('.state'), 'Paste to first Confirm with the keyboard only', 'Every step can be reached')
+    group = 'Requests that pull against each other'
+    await g.set_viewport_size({'width': 1280, 'height': 860}); await g.goto(SITE)
+    await g.fill('#text', 'Website for my tiffin service. No login. Customers should see their past orders. Budget is Rs 20,000.'); await g.click('text=Continue'); await g.click(BASIC); await g.wait_for_selector('.state')
+    seen = await g.inner_text('#app'); check('1 conflict' in await state() and 'No login, and personal pages' in seen and 'Customers should see their past orders' in await g.inner_text('.conflicts'), 'Ask for no login, and for past orders', 'A conflict shows both sentences and the reason')
+    await g.click('#tab-questions'); await g.click('button:has-text("A private link or a code sent to each person")'); await g.click('#tab-brief')
+    check('conflict' not in await state() and 'A private link or a code sent to each person' in await g.inner_text('.brief'), 'Record which side the client chose', 'The conflict is settled and both sentences stay in the brief with the answer')
+    await g.click('#restart'); await g.fill('#text', subprocess.run(['node', '--input-type=module', '-e', "import { PARADOX } from './tests/long.js'; process.stdout.write(PARADOX)"], cwd=ROOT, capture_output=True, text=True).stdout)
+    await g.click('text=Continue'); await g.click(BASIC); await g.wait_for_selector('.state'); fits = []
+    await g.set_viewport_size({'width': 375, 'height': 800})
+    for v in ['review', 'questions', 'sites', 'brief']: await g.click('#tab-' + v); fits.append(await g.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+    check('8 conflicts' in await state() and '0 of 7' in await state() and all(fits), 'Review a 10,300-character request for a worldwide system on a phone', '8 conflicts, no questions about logo or pages, and nothing wider than the screen')
+
     group = 'Whole run'; check(not errors, 'Script errors on any page', 'None')
     await b.close(); return version
 

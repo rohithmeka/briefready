@@ -14,7 +14,7 @@ test('without a key the site says AI is off', async () => {
 
 test('bad input is refused before any AI call', async () => {
   process.env.GEMINI_API_KEY = 'k'; const calls = gemini([{ items: [] }]);
-  for (const b of ['not json', {}, { text: '' }, { text: 5 }, { text: 'x'.repeat(4001) }]) assert.equal((await post(b)).status, 400);
+  for (const b of ['not json', {}, { text: '' }, { text: 5 }, { text: 'x'.repeat(12001) }]) assert.equal((await post(b)).status, 400);
   assert.equal(calls.length, 0);
 });
 
