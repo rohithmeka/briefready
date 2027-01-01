@@ -1,5 +1,7 @@
 # BriefReady
 
+Live site: https://briefready-ecru-mu.vercel.app
+
 Paste a client's vague project request. Get a brief that only repeats what the client said, and the questions to ask next.
 
 Team amaravanimeka (Rohith Meka, solo). MeetAndHack, final round.

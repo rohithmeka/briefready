@@ -1,7 +1,7 @@
 # Final round submission: BriefReady, team amaravanimeka
 
 ## 1. Project link
-To be added after deployment.
+https://briefready-ecru-mu.vercel.app
 
 ## 2. Repository
 https://github.com/rohithmeka/briefready
@@ -70,7 +70,9 @@ Each new batch still found holes, so more must exist. They matter only when the 
 
 After the fixes, the unseen messages are no longer unseen, so the first run is the fair result.
 
-**Not done yet:** results with the real Gemini, the comparison with a plain prompt, a second person's labels, and user tests with freelancers.
+- Real Gemini on the live site, 1 January 2027: two messages tried by hand, both answered. Seven firm points were Confirmed, one was left Unclear, and none of the six open phrases was Confirmed. See `docs/LIVE_CHECK.md`. Two messages show that it works, not how often it is right.
+
+**Not done yet:** the 40 labelled messages with the real Gemini, the comparison with a plain prompt, a second person's labels, and user tests with freelancers.
 
 ## 8. Roadmap: the next three things
 1. **A link for the client.** They open it, see the two websites and tap the one they meant. Why: today the freelancer copies answers by hand, and could record one the client never gave. Needs: a small database and links that expire. Finished when: an answer in the brief comes from the client's own tap.

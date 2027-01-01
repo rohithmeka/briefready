@@ -1,5 +1,5 @@
 // Checks the published site with the real Gemini. Usage: npm run check-live https://your-site.vercel.app
-// Needs no key here: the site uses its own. Writes docs/LIVE_CHECK.md.
+// Needs no key here: the site uses its own. Writes docs/LIVE_CHECK_SCRIPT.md.
 import { writeFile } from 'node:fs/promises';
 import { review, standing } from '../public/rules.js';
 
@@ -22,5 +22,5 @@ try {
     list = `\n## What the real AI marked\n\n| Phrase | Topic | AI said | Final label |\n|---|---|---|---|\n${d.items.map(a => `| ${a.quote} | ${a.topic} | ${a.stance} | ${(items.find(i => i.quote.includes(a.quote) || a.quote.includes(i.quote)) || { label: 'thrown away' }).label} |`).join('\n')}\n`;
   }
 } catch (e) { check(false, 'The site could be reached', e.message); }
-await writeFile('docs/LIVE_CHECK.md', `# Live site check\n\n${site}, ${new Date().toISOString()}\n\n| Check | Result | Detail |\n|---|---|---|\n${rows.join('\n')}\n${list}`);
-console.log('\nSaved to docs/LIVE_CHECK.md');
+await writeFile('docs/LIVE_CHECK_SCRIPT.md', `# Live site check\n\n${site}, ${new Date().toISOString()}\n\n| Check | Result | Detail |\n|---|---|---|\n${rows.join('\n')}\n${list}`);
+console.log('\nSaved to docs/LIVE_CHECK_SCRIPT.md');
