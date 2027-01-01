@@ -1,6 +1,6 @@
 # Test messages: mixed (10)
 
-Run on 2027-01-01T07:56:35.646Z. Labels were written before any run.
+Run on 2027-01-01T08:19:43.869Z. Labels were written before any run.
 
 ## Word check only (no AI)
 
@@ -34,5 +34,5 @@ Failures:
 
 ## Same AI, only told "do not assume"
 
-- Confirmed lines that are not the client's exact words: 24 (some may be fair rewording; read them before drawing conclusions)
-- Open phrases inside a confirmed line: 3 of 10
+- Confirmed lines that are not the client's exact words: 22 (some may be fair rewording; read them before drawing conclusions)
+- Open phrases inside a confirmed line: 4 of 10

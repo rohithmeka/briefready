@@ -90,19 +90,19 @@ Each set ran for the first time below. All labels were written before any run. T
 - The target for open phrases was 0, and it was missed. Four of the five mistakes were one pattern: "Four pages:" followed by five names.
 - In a simulation, about 98,600 single wrong AI replies to these 50 messages put no open phrase into Confirmed.
 
-**The same 30 messages after the fixes, real Gemini, all 30 answered:**
+**The same 30 messages with the final code, real Gemini, all 30 answered:**
 
 | Set | Open phrases wrongly Confirmed | Firm points Confirmed | Plain prompt: open phrases in a confirmed line |
 |---|---|---|---|
-| 10 unseen | 0 of 11 | 23 of 24 | 4 of 11 |
-| 10 mixed Hindi and English | 0 of 10 | 18 of 18 | 3 of 10 |
-| 10 fresh | 0 of 15 | 25 of 26 | 7 of 15 |
-| **Together** | **0 of 36** | **66 of 68 (97%)** | **14 of 36 (39%)** |
+| 10 unseen | 0 of 11 | 23 of 24 | 3 of 11 |
+| 10 mixed Hindi and English | 0 of 10 | 18 of 18 | 4 of 10 |
+| 10 fresh | 0 of 15 | 25 of 26 | 8 of 15 |
+| **Together** | **0 of 36** | **66 of 68 (97%)** | **15 of 36 (42%)** |
 
 - This second table shows that the fixes work. It is not a fair score, because the fixes were made for these messages. The first runs are the fair score.
-- The six fixes in section 6, point 9, were made after this second run. They are covered by automatic tests, and the word check gives the same scores on all 50 messages. The sets have not been scored with the real Gemini since.
+- An earlier full run, before the six fixes in section 6, point 9, gave the same BriefReady scores: 0 of 36 and 66 of 68. The plain prompt had 14 of 36.
 - These are small sets with labels by the author of the rules. They are a prototype check, not proof of reliability.
-- The original first-run results are in `results/`, in the files ending `-first-run.md`. Two messages tried by hand on the live site are in `docs/LIVE_CHECK.md`.
+- The original first-run results are in `results/`, in the files ending `-first-run.md`. Three messages tried by hand on the live site are in `docs/LIVE_CHECK.md`.
 
 **Not done yet:** a second person's labels, and user tests with freelancers.
 

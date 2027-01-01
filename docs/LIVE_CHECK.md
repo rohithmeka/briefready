@@ -1,6 +1,6 @@
 # Live site check with the real Gemini
 
-https://briefready-ecru-mu.vercel.app, 1 January 2027, about 11:50 AM IST. Two invented messages, entered by hand in a real browser through "Review with AI". The site opened without a login and no fallback notice appeared.
+https://briefready-ecru-mu.vercel.app, 1 January 2027, about 11:50 AM IST. Invented messages, entered by hand in a real browser through "Review with AI". The site opened without a login and no fallback notice appeared.
 
 ## 1. The bakery example
 
@@ -34,4 +34,24 @@ https://briefready-ecru-mu.vercel.app, 1 January 2027, about 11:50 AM IST. Two i
 
 9 points Missing. 1 of 11 decisions settled: the deadline.
 
-Two messages show that the live AI works. They do not measure how often it is right.
+## 3. The six fixes after the second review
+
+Entered the same way at about 1:52 PM IST, after the final code went online.
+
+> Website for our bakery. Launch by 15 February. First draft by 5 February. Budget ₹10,000 including ₹5,000 advance. We already have a domain and hosting. I will write the text and approve two rounds of changes. Done when the client is satisfied.
+
+| Phrase | Final label |
+|---|---|
+| Website for our bakery | Confirmed, Included |
+| Launch by 15 February | Confirmed, Included. Read as 15 February 2027 |
+| First draft by 5 February | Confirmed. Another date, not the final deadline |
+| Budget ₹10,000 | Confirmed, Included |
+| ₹5,000 advance | Confirmed. Part of the payment, not the whole budget |
+| We already have a domain and hosting | Confirmed. Client already has this |
+| I will write the text | Confirmed. Client provides this |
+| approve two rounds of changes | Confirmed, Included |
+| Done when the client is satisfied | Unclear. Two people could disagree on whether this is met |
+
+5 points Missing. 5 of 11 decisions settled.
+
+Three messages show that the live AI works. They do not measure how often it is right.
