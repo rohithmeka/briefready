@@ -607,10 +607,10 @@ export function review(text, ai, sent = text) {
     plain.forEach((p, n) => { words[n].clash = p.clash; });
     // 1. Evidence check. A long phrase that holds several points is split, so a firm point cannot carry an open one along.
     const marks = ai.flatMap(a => {
-      const at = locate(sent, a.quote), inside = at ? words.filter(w => w.start >= at.start && w.end <= at.end) : [];
+      const at = locate(sent, a.quote), inside = at ? words.filter(w => w.start >= at.start && w.end <= at.end || w.topic === 'deliverable' && w.side && overlaps(w, at) && w.start > at.start) : [];   // "a modern website" also touches "website for our bakery"
       return !at ? [] : inside.length > 1 ? inside.map(w => ({ ...a, at: w, topic: w.topic })) : [{ ...a, at }];
     });
-    const asks = clientAsks(text);
+    const asks = clientAsks(text), pulls = conflicts(text);
     for (const a of marks) {
       let span = { start: a.at.start, end: a.at.end };
       if (asks.some(s => overlaps(s, span)) && !words.some(w => overlaps(w, span))) continue;   // a question for the builder settles nothing and needs no answer from the client
@@ -623,6 +623,10 @@ export function review(text, ai, sent = text) {
       // The AI marked "website" and "bakery" apart, or added "users can" in front. The code's own wording of the same point is used.
       const inside = own && span.start >= own.start && span.end <= own.end, extra = own?.listed && own.end === span.end && own.start > span.start && clean(text.slice(span.start, own.start));
       if ((own?.topic === 'deliverable' && a.topic === 'deliverable' && own.side && inside) || (extra && new RegExp(`^${VISITORS.source}(?: can| to| could)? $`).test(extra))) span = { start: own.start, end: own.end };
+      // "photos" alone hides who brings them. "I'll send the photos" says it, so the code's full statement is used.
+      if (own?.side && inside && own.topic === a.topic && FULL_TOPICS.includes(own.topic)) span = { start: own.start, end: own.end };
+      // A few words out of one list row, such as "Categorize expenses", stand for the whole row, unless the AI doubts another part of it.
+      if ((own?.listed || own?.wanted) && inside && topic === 'features' && marks.every(o => o.stance === 'wanted' || !overlaps(o.at, own))) span = { start: own.start, end: own.end };
       if (own?.topic === 'page_list' || own?.role) span = { start: own.start, end: own.end };   // "Home and Contact pages": the names are one point, "pages" is another
       // "our company website": when only the longer wording fails, the code's own plain words for the thing being made are used.
       const what = a.topic === 'deliverable' && !meaning(text, span, topic).side && words.find(w => w.topic === 'deliverable' && w.side && w.start >= span.start && w.end <= span.end);
@@ -636,11 +640,12 @@ export function review(text, ai, sent = text) {
       if (hit?.topic === 'page_list' && span.start >= hit.start && span.end <= hit.end) span = { start: hit.start, end: hit.end };
       if (items.some(i => overlaps(i, span))) continue;
       const want = { wanted: 'in', refused: 'out' }[a.stance];
-      const item = { ...span, topic, role: own?.role, name: topic === 'features' ? featureName(text.slice(a.at.start, a.at.end)) : undefined };
+      const item = { ...span, topic, role: own?.role, name: topic === 'features' ? featureName(text.slice(a.at.start, a.at.end)) || (own && span.start === own.start && span.end === own.end ? own.name : undefined) : undefined };
       const open = words.find(w => !w.side && overlaps(w, span));  // the code already found an open point in these words
       if (want && want === m.side && !open) Object.assign(item, { label: 'confirmed', side: want });
-      else Object.assign(item, { label: 'unclear', reason: m.reason || open?.reason || 'ai', wanted: !!m.wanted && (want === 'in' || (topic === 'look' && a.stance === 'unsure')) });   // the AI is told to call style words unsure
-      const other = (a.conflicts_with || []).find(q => { const o = locate(sent, q); return o && !overlaps(o, span) && !own?.role && !words.some(w => w.role && overlaps(w, o)); });
+      else Object.assign(item, { label: 'unclear', reason: m.reason || open?.reason || 'ai', wanted: !!m.wanted && (want === 'in' || (topic === 'look' && a.stance !== 'refused')) });   // the AI may call a style word unsure or only a preference, while the code found no "maybe" or "if" beside it
+      // A pair that is already shown as a possible conflict is not asked about a second time.
+      const other = (a.conflicts_with || []).find(q => { const o = locate(sent, q); return o && !overlaps(o, span) && !own?.role && !pulls.some(c => c.spans.some(s => overlaps(s, span)) && c.spans.some(s => overlaps(s, o))) && !words.some(w => w.role && overlaps(w, o)); });
       if (hit || other) Object.assign(item, { label: 'unclear', side: undefined, reason: 'clash', clash: hit ? hit.clash : other });
       items.push(item);
     }

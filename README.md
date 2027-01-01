@@ -56,7 +56,7 @@ If the AI is off or fails, the basic review runs in the browser. The word check 
 ## Test it
 
 ```
-npm test                    56 automatic tests
+npm test                    60 automatic tests
 npm run junk                3,000 random plays with junk answers
 npm run evaluate tune       20 messages used while building
 npm run evaluate unseen     10 messages kept aside until the rules were finished
@@ -77,7 +77,7 @@ With a key set, `evaluate` also scores the full AI review and compares it with t
 - Word lists miss unusual wording. In the first run on unseen messages, the word check found 86% of the stated points, below the 90% target.
 - Cruel wording can still fool the code if the AI is wrong at the same moment. In the last fresh batch of 25 attack sentences, 16 got through on the first run. They are fixed, but new ones will exist.
 - The strict rule means some real requests stay Unclear and cost one extra question. That is the intended trade.
-- The labels for the test messages were written by the same author as the rules.
+- The labels for the test messages were written by the same author as the rules. A second person labelled 10 of the messages and agreed on clear or open for 24 of 35 phrases, so "open" is partly a judgement (`results/second-person-labels.md`).
 - If someone records an answer the client never gave, the app cannot tell. It only shows how the answer arrived, such as WhatsApp or phone.
 - Mixed Hindi and English works in Roman letters only.
 - Logos, videos and other projects that are not websites or web apps get a basic review: labels, quotes and five questions. They get no drawings and no Ready mark. Very large systems get seven decisions, also without drawings or a Ready mark.

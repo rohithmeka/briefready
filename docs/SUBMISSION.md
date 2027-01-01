@@ -71,8 +71,9 @@ Nothing is saved, on purpose. Client messages can hold private details, so there
 Each wrote their own questions for the bakery message first, and then used the live site. Of the eleven open decisions, their own lists touched 0, 0, 0, 4, 6 and 2. Nobody asked what "finished" means. Afterwards, four said that the questions are good, or that everything is. One would send them with small edits, one said the page needs fine tuning, and the two complaints in section 6, point 21, led to changes. All six have built websites for projects without pay, two are working and four are students who do projects every semester. The plan was five freelancers, but there was no time to find them. They know Rohith, and none of them told us that they do paid client work. The changed version has not been tested with people. Everything, including what went against us, is in `docs/USER_TEST.md`.
 
 ### Automatic
-- 56 automatic tests, all passing.
+- 60 automatic tests, all passing.
 - A 58-check walk through the site in a real browser: empty and junk input, 12,000 characters, passwords, double clicks, AI down, slow or sending nonsense, a 375-pixel phone screen, keyboard only, and finding the way by pressing only the next button. All passing, using a stand-in for Gemini. The full log is in `docs/BROWSER_TESTS.md`.
+- The live site was checked again late on 1 January with four messages. Gemini marks shorter or longer pieces from run to run, and this showed four faults: "photos" without "I'll send" looked like the builder's work, a known conflict was asked about twice, a shortened list row got an odd question, and some style words moved from Requested to Unclear. The app now uses the client's full statement in these cases, and each has a test. No open phrase was Confirmed, and the 98,600 simulated wrong replies still confirm none.
 - Three requests that are not websites (a logo, a video and a poster) get the basic review: five questions, no drawings and never Ready.
 - Every trap on page 10 of the Round 1 plan gives the promised result, even when a stand-in AI wrongly calls everything wanted. Checking this on 1 January found one fault: the order "confirm everything" could itself be labelled Confirmed. It is fixed.
 - 6,800 random clicks and wrong inputs in 40 sessions, every answer box filled with junk twice, and the whole journey twice in a row: no script error, no blank screen, and Ready both times. The first run of this test, on 1 January, found a real crash: after an AI review of the gym logo, the brief did not open. It is fixed and has its own check.
@@ -128,12 +129,13 @@ Each set ran for the first time below. All labels were written before any run. T
 
 - This second table shows that the fixes work. It is not a fair score, because the fixes were made for these messages. The first runs are the fair score.
 - An earlier full run, before the six fixes in section 6, point 9, gave the same BriefReady scores: 0 of 36 and 66 of 68. The plain prompt had 14 of 36.
-- Points 10 to 22 of section 6 came after this run. They are covered by automatic tests, and the word check gives the same scores on all 50 messages.
+- Points 10 to 22 of section 6, and the fixes after the live check late on 1 January, came after this run. They are covered by automatic tests, and the word check gives the same scores on all 50 messages.
 - The labelled sets hold no long numbered lists. Long requests showed faults that these scores had not (points 13 to 17). They are now permanent tests.
 - These are small sets with labels by the author of the rules. They are a prototype check, not proof of reliability.
+- A second person labelled the 35 phrases of the 10 unseen messages. On clear or open, he agreed with our labels on 24 of 35 (69%, Cohen's kappa 0.21), which is low. He read words such as "premium" as clear. By his labels, the app confirmed 4 of the 8 phrases that he calls open. So "open" is partly a judgement. All answers are in `results/second-person-labels.md`.
 - The original first-run results are in `results/`, in the files ending `-first-run.md`. Seven messages tried by hand on the live site are in `docs/LIVE_CHECK.md`.
 
-**Not done, for lack of time:** a second person's labels (a second person sent suggestions for the code, see section 6, point 22), tests with working freelancers, and a try with a real screen reader. The automatic phone checks used a phone-sized browser window. On 1 January Rohith also opened the live site on his own phone, and it worked.
+**Not done, for lack of time:** a second person's labels for the other 40 messages, tests with working freelancers, and a try with a real screen reader. The automatic phone checks used a phone-sized browser window. On 1 January Rohith also opened the live site on his own phone, and it worked.
 
 ## 8. Roadmap: the next three things
 1. **A link for the client.** They open it, see the two websites and tap the one they meant. Why: today the freelancer copies answers by hand, and could record one the client never gave. Needs: a small database and links that expire. Finished when: an answer in the brief comes from the client's own tap.
