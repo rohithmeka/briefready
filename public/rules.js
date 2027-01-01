@@ -718,7 +718,7 @@ export const TEMPLATES = {
     D('domain', 'Domain and hosting', 'You already have both', 'The builder sets up both', 2, ['care'], false, 'Do you already have a domain name and hosting, or should I set them up?', 'Whoever sets up hosting often looks after it later.'),
     D('structure', 'Page structure', 'Sections of one page', 'Separate pages', 2, [], false, 'Should these be separate pages, or sections of one long page?', 'Does not change another decision.'),
     D('approval', 'Approval and changes', 'One person, two rounds of changes', 'Several people, no limit', 2, [], false, 'Who approves the work, and how many rounds of changes are included?', 'Does not change another decision.'),
-    D('care', 'Care after launch', 'None', 'Monthly updates', 1, [], false, 'After launch, do you need updates and care, or none?', 'Does not change another decision.'),
+    D('care', 'Care after launch', 'You do, on an edit page', 'The builder does, every month', 1, ['features'], false, 'After launch, who will change things like text, photos and prices: you, or me?', 'If the client changes them alone, the website needs an edit page. That is extra work.'),
   ],
   other: [
     D('deliverables', 'What is handed over', '', '', 2, [], true, 'What exactly should I hand over at the end? For example: which files or versions.'),
@@ -731,7 +731,7 @@ export const TEMPLATES = {
 
 // Questions for features that have two normal builds.
 export const READINGS = {
-  order: ['When someone wants to order, should they message you, pay on the website, or something else?', 'They message you', 'They pay on the website'],
+  order: ['When someone wants to order, should they message you, pay on the website, or something else, such as a delivery app?', 'They message you', 'They pay on the website'],
   booking: ['When someone wants to book, should they contact you, pick a time on the website, or something else?', 'They contact you', 'They pick a time on the website'],
   payment: ['How should people pay: through a payment link you send, on the website itself, or something else?', 'Through a payment link', 'On the website itself'],
   login: ['Who needs to log in: only your staff, every visitor with their own account, or someone else?', 'Only staff', 'Every visitor has an account'],
@@ -751,6 +751,7 @@ const isClosed = (text, i) => /\b(only|just|exactly|sirf|no other|nothing else)\
 const APP = {
   page_list: { title: 'Screens', a: 'One main screen', b: 'Several screens', ask: 'Which screens should it have? For example: dashboard, reports and settings.' },
   content: { a: 'You send the texts and starting data', b: 'The builder prepares them', ask: 'Who will supply the texts and the starting data?' },
+  care: { a: 'None', b: 'Monthly updates', changes: [], ask: 'After launch, do you need updates and care, or none?', reason: 'Does not change another decision.' },
   structure: { title: 'Where it runs', a: 'In the browser only', b: 'Also as a phone app', ask: 'Should it run in the browser only, or also as an app that people install on their phone?' },
 };
 // A system for many countries or thousands of partners is not a five-page site. Pages, look, domain and layout do not apply to it.
@@ -896,7 +897,7 @@ const ANSWERS = {
   look: [new RegExp(`\\b(?:logos?|brand\\w*|colou?rs?|${COLOUR}|theme|new (?:style|design|look|one)|style|designs?|template|example|link|existing|dark|light|brochure|sample|reference|board|visiting card|packaging|same as (?:our|my|the))\\b|\\blike (?!others?\\b|other\\b|every|any|this\\b|that\\b|it\\b|you\\b|normal)\\w+|\\.(?:com|in|org)\\b`), 'That does not settle the look. Ask for an example site, the logo, or the colours.'],
   domain: [/\b(?:have|has|own|bought|buy|set ?up|sets up|handle|arrange|get|register\w*|transfer|need|existing|paas|domain|hosting|neither|builder|lena|le lo|with (?:us|me)|(?:us|me) (?:already|only))\b|\.(?:com|in|org)\b/, 'That does not say who has the domain and hosting. Write who has them or who sets them up.'],
   structure: [/\bbrowser|\bphone app|\bmobile app|\binstall|\bandroid|\biphone|\bios\b|\bseparate|sections?\b|\b(?:one|single)\b|\bscroll\w*|\bmulti\w*|\balag\b|\b(?:different|individual|own) pages?\b|\beach\b/, 'Separate pages, or one long page? Write which.'],
-  care: [/\b(?:no|none|nothing|nahi|nahin|not needed|fixes|(?:small|minor) changes|monthly|weekly|yearly|updates?|maintenance|maintain|support|care|months?|years?|once|builder|(?:runs?|operates?) it)\b|\b(?:i|we|you)\b.*\b(?:do|handle|manage|look after|take care|update)\b/, 'That does not say what happens after launch. Write “none”, or what updates are needed.'],
+  care: [/\b(?:no|none|nothing|nahi|nahin|not needed|fixes|(?:small|minor) changes|monthly|weekly|yearly|updates?|maintenance|maintain|support|care|months?|years?|once|builder|(?:runs?|operates?) it)\b|\b(?:i|we|you)\b.*\b(?:do|handle|manage|look after|take care|update|edit|change (?:it|them|things|everything|(?:the |our |my )?(?:prices?|photos?|text|menu|content)))\b/, 'That does not say what happens after launch. Write “none”, or what updates are needed.'],
 };
 // "How long would it take?" asks the builder for a proposal. It is not a deadline or a budget.
 const ASKS_BUILDER = /\b(?:how long|how soon|how many (?:days|weeks)|how much (?:will|would|do|does|is)|when (?:can|could|will) you|what (?:technolog\w+|tech\b|tools?|languages?|platform|framework)|what (?:is|would be|will be|are) (?:your|the) (?:\w+ )?(?:costs?|price|charges?|quote|rates?|fees?|timeline|process|experience)|(?:can|could|will|would) you (?:share|show|send|start|tell|give|explain)|do you (?:have|offer|provide|charge|do)|have you)\b/;
@@ -958,7 +959,7 @@ export function readReply(reply, questions) {
       const k = p.topic === 'features' ? 'features:' + p.name : p.topic;
       mark(has(k) ? k : p.topic === 'features' && has('features') ? 'features' : PAGE_TOPICS.includes(p.name) ? 'page_list' : p.topic === 'look' ? 'features' : k, p.start, p.end);
     }
-    for (const [key, re] of [['care', /\bcare\b/], ['look', /\b(?:look|design|style)\b/], ['page_list', /\bpages?\b/]]) {
+    for (const [key, re] of [['care', /\bcare\b|\b(?:change|update|edit)\b.*\b(?:myself|ourselves|every month|monthly)\b/], ['look', /\b(?:look|design|style)\b/], ['page_list', /\bpages?\b/]]) {
       const m = t.match(re);
       if (m && !(done && m.index > done.start) && !(key === 'page_list' && /\bseparate|sections|one page|single page|\btext\b/.test(t))) mark(key, m.index, m.index + m[0].length, true);
     }

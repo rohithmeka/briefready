@@ -1,6 +1,6 @@
-# Browser tests: 55 of 55 passed
+# Browser tests: 58 of 58 passed
 
-Written by `tests/browser/walkthrough.py` from a run on 01 January 2027, 10:41 UTC, in Chromium 159.0.8154.112.
+Written by `tests/browser/walkthrough.py` from a run on 01 January 2027, 17:39 UTC, in Chromium 159.0.8154.112.
 
 **What this does not show:** a small program stood in for Gemini, so these results say nothing about how well the real AI marks phrases. No person took part. See `USER_TEST.md` for that.
 
@@ -109,12 +109,15 @@ Written by `tests/browser/walkthrough.py` from a run on 01 January 2027, 10:41 U
 | 49 | Press only the “What to do now” button | It leads to “Ask the client” | Pass |
 | 50 | Press only the “What to do now” button | It leads to “Get the brief” | Pass |
 | 51 | Click “More pages…” | It asks which pages, and settles nothing | Pass |
-| 52 | Look at “Open in WhatsApp” | It holds the questions. The user picks the chat and sends them | Pass |
-| 53 | Basic review of a long list | Nothing is Confirmed yet | Pass |
-| 54 | Read them all and press Confirm all | Only those points are Confirmed, and the open ones stay open | Pass |
+| 52 | Copy the second message | Only the six smaller questions, for after the first reply | Pass |
+| 53 | Choose “You do, on an edit page” | The edit page joins the checklist, because it is extra work | Pass |
+| 54 | Look at “Open in WhatsApp” | It holds the questions. The user picks the chat and sends them | Pass |
+| 55 | Basic review of a long list | Nothing is Confirmed yet | Pass |
+| 56 | Read them all and press Confirm all | Only those points are Confirmed, and the open ones stay open | Pass |
+| 57 | Use the AI too often in one minute | The page says why, and opens a basic review | Pass |
 
 ## Whole run
 
 | # | What was done | What should happen | Result |
 |---|---|---|---|
-| 55 | Script errors on any page | None | Pass |
+| 58 | Script errors on any page | None | Pass |

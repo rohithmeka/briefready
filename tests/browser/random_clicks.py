@@ -29,7 +29,7 @@ async def m():
       await c.close()
     print('actions',clicks,'script errors',len(errs),'blank screens',blank);print(errs[:6])
     # every box with every bad value, twice, on the questions page
-    g=await b.new_page();e2=[];g.on('pageerror',lambda e:e2.append(str(e)));await g.goto('http://localhost:3240/');await g.click('text=Bakery website');await g.click('button:text-is("Continue")');await g.click('button:has-text("Basic review")');await g.click('#tab-questions');await g.click('text=Show all')
+    g=await b.new_page();e2=[];g.on('pageerror',lambda e:e2.append(str(e)));await g.goto('http://localhost:3240/');await g.click('text=Bakery website');await g.click('button:text-is("Continue")');await g.click('button:has-text("Basic review")');await g.click('#tab-questions');await g.click('text=Show the other')
     junk=['','   ','lol','???','🍰','null'];res=0
     for i in range(2):
       for k in await g.evaluate("[...document.querySelectorAll('.question input')].map(x=>x.id)"):
@@ -47,4 +47,5 @@ async def m():
         await g.click('text=Use a sample reply');await g.click('text=Match to questions');await g.click('text=Save these answers')
       await g.fill('#c-care','No care after launch');await g.click('text=Save my choice');await g.click('text=The client said OK');print('journey',i+1,(await g.inner_text('.state strong')))
     await b.close()
-asyncio.run(m());s.kill();f.kill()
+try: asyncio.run(m())
+finally: s.kill();f.kill()

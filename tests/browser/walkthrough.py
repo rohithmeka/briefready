@@ -90,14 +90,14 @@ async def main():
     check('Ready' not in await g.inner_text('.state strong'), 'Only click the offered readings', 'Never reaches Ready')
     for k, v in {'features': 'Contact form and map', 'page_list': 'Home, about and contact', 'deadline': '15 January', 'approval': 'I approve, two rounds', 'budget': '₹9,000'}.items():
       if await g.locator(f'[id="a-{k}"]').count(): await answer(k, v)
-    if await g.locator('text=Show all').count(): await g.click('text=Show all')
+    if await g.locator('text=Show the other').count(): await g.click('text=Show the other')
     while await g.locator('.question button.opt').count(): await g.locator('.question button.opt').first.click()
     check('Ready to build' in await state(), 'Give real answers', 'Reaches Ready')
 
     group = 'Suggestions to leave out'
-    await sample('Bakery website', AI); await g.click('#tab-questions'); await g.click('text=Show all')
+    await sample('Bakery website', AI); await g.click('#tab-questions'); await g.click('text=Show the other')
     for k in ['care', 'approval', 'budget']: await g.locator(f'.question:has([id="a-{k}"]) >> text=Not needed for this job').click()
-    await g.click('text=Copy these questions'); check('leave it out of this job' in await g.evaluate('navigator.clipboard.readText()'), 'Mark three decisions “Not needed” and copy', 'The client is asked to agree')
+    await g.click('text=Copy the second message'); check('leave it out of this job' in await g.evaluate('navigator.clipboard.readText()'), 'Mark three decisions “Not needed” and copy', 'The client is asked to agree')
     check('0 of 11' in await state(), 'Before the client agrees', 'Nothing is settled')
     await g.click('text=OK to all 3'); check('3 of 11' in await state(), 'Record one OK for all three', '3 of 11')
     await answer('page_list', 'Those three and a gallery'); await g.click('#tab-sites'); check('Gallery' in await g.locator('.sites').inner_html(), 'Name an extra page in an answer', 'It appears in both drawings')
@@ -140,9 +140,17 @@ async def main():
     await g.click('.chip.gm'); check('Nobody mentioned this' in await g.inner_text('.hot'), 'Click the count “7 missing”', 'The missing points open')
     for want in ['Ask the client', 'Get the brief']: await g.click('.guide button'); check(want in await g.inner_text('nav.tabs [aria-current]'), 'Press only the “What to do now” button', f'It leads to “{want}”')
     await g.click('#tab-questions'); await g.click('text=More pages…'); check('Write their names' in await g.inner_text('.question .error') and '0 of 11' in await state(), 'Click “More pages…”', 'It asks which pages, and settles nothing')
+    await g.click('text=Show the other 6'); await g.click('text=Copy the second message'); c = await g.evaluate('navigator.clipboard.readText()')
+    check('6. ' in c and 'text, photos and prices' in c and 'message you' not in c and await g.locator('.question').count() == 11, 'Copy the second message', 'Only the six smaller questions, for after the first reply')
+    await g.click('text=You do, on an edit page'); await g.click('#tab-brief'); check('After launch: ' in await g.inner_text('.check >> nth=0'), 'Choose “You do, on an edit page”', 'The edit page joins the checklist, because it is extra work')
+    await g.click('#tab-questions'); await g.locator('.item:has-text("edit page") >> text=Change').click(); await g.click('text=Hide them')
     link = await g.get_attribute('a.button', 'href'); check(link.startswith('https://wa.me/?text=Hi!') and 'message%20you' in link, 'Look at “Open in WhatsApp”', 'It holds the questions. The user picks the chat and sends them')
     await g.goto(SITE); await g.fill('#text', open(ROOT / 'tests/browser/expenses.txt', encoding='utf-8').read()); await g.click(GO); await g.click(BASIC); await g.wait_for_selector('.state'); n = await g.locator('#g-gy .item').count()
     check('0 confirmed' in await state() and n > 3, 'Basic review of a long list', 'Nothing is Confirmed yet'); await g.click('text=Confirm all'); check(f'{n} confirmed' in await state() and 'Ready' not in await g.inner_text('.state strong'), 'Read them all and press Confirm all', 'Only those points are Confirmed, and the open ones stay open')
+
+    async def busy(route): await route.fulfill(status=429, json={'error': 'x'})
+    await g.goto(SITE); await g.route('**/api/review', lambda r: busy(r) if r.request.method == 'POST' else r.continue_()); await sample('Bakery website', AI); await g.unroute('**/api/review')
+    check('Too many AI reviews' in await g.inner_text('.note'), 'Use the AI too often in one minute', 'The page says why, and opens a basic review')
 
     group = 'Whole run'; check(not errors, 'Script errors on any page', 'None')
     await b.close(); return version

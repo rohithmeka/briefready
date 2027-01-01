@@ -50,19 +50,19 @@ If the AI is off or fails, the basic review runs in the browser. The word check 
 | `server.js` | Runs the site on your computer. Vercel does not use it |
 | `tests/` | Automatic tests, 40 labelled messages, 10 mixed Hindi and English messages, and 111 attack sentences |
 | `docs/BROWSER_TESTS.md` | The log of the last browser run, written by the test itself |
-| `docs/USER_TEST.md` | The sheet for testing with real people |
+| `docs/USER_TEST.md` | What six people said, what changed because of it, and what the test does not show |
 | `scripts/evaluate.js` | Scores the labelled messages |
 
 ## Test it
 
 ```
-npm test                    54 automatic tests
+npm test                    56 automatic tests
 npm run junk                3,000 random plays with junk answers
 npm run evaluate tune       20 messages used while building
 npm run evaluate unseen     10 messages kept aside until the rules were finished
 npm run evaluate mixed      10 mixed Hindi and English messages
 npm run evaluate fresh      10 messages written after the first fix
-python tests/browser/walkthrough.py            55 checks in a real browser (setup is at the top of the file)
+python tests/browser/walkthrough.py            58 checks in a real browser (setup is at the top of the file)
 python tests/browser/random_clicks.py          6,800 random clicks and wrong inputs
 npm run check-live https://your-site.vercel.app    checks the published site with the real Gemini
 ```
@@ -82,7 +82,7 @@ With a key set, `evaluate` also scores the full AI review and compares it with t
 - Mixed Hindi and English works in Roman letters only.
 - Logos, videos and other projects that are not websites or web apps get a basic review: labels, quotes and five questions. They get no drawings and no Ready mark. Very large systems get seven decisions, also without drawings or a Ready mark.
 - An automatic checker found no accessibility faults on 40 screens, and the site works with the keyboard alone. It has not been tried with a real screen reader yet.
-- The site has no limit on how often one visitor can use the AI. If the free quota runs out, the basic review takes over.
+- One address gets 20 AI reviews a minute. Each copy of the server function counts alone, so this slows a visitor down but is not a hard wall. If the limit or the free quota is reached, the basic review takes over.
 
 ## Disclosure
 
@@ -90,4 +90,5 @@ With a key set, `evaluate` also scores the full AI review and compares it with t
 - **Services:** Google Gemini API, Vercel.
 - **Fonts:** Schibsted Grotesk and Literata, both under the SIL Open Font License.
 - **Libraries, templates, datasets:** none. The bakery and other sample messages are made up.
+- **Suggestions from a tester:** the limit per minute, the preview for shared links and a stricter file check in the local server. They were written again for this project, and none of his files are used.
 - **Idea credit:** ClarifyGPT (Mu et al., 2023) showed that disagreement between solutions reveals an unclear request.

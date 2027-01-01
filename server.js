@@ -1,7 +1,7 @@
 // Runs the site on your own computer. Vercel does not use this file.
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { extname, join, normalize } from 'node:path';
+import { extname, join, normalize, sep } from 'node:path';
 import * as review from './api/review.js';
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
@@ -18,7 +18,7 @@ export const server = http.createServer(async (req, res) => {
   }
   try {
     const file = join(root, normalize(pathname === '/' ? '/index.html' : pathname));
-    if (!file.startsWith(root)) throw 0;
+    if (!file.startsWith(root + sep)) throw 0;
     const data = await readFile(file);
     res.writeHead(200, { 'Content-Type': (types[extname(file)] || 'text/plain') + '; charset=utf-8' }).end(data);
   } catch { res.writeHead(404).end('Not found'); }

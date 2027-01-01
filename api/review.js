@@ -73,6 +73,16 @@ export const markPhrases = async text => {
   return { model, items };
 };
 
+// At most 20 reviews a minute from one address, so one visitor cannot use up the free quota. The count lives in memory only,
+// and each copy of the function counts alone, so this slows a visitor down but is not a hard wall.
+const recent = new Map();
+function tooMany(address, now = Date.now()) {
+  for (const [a, times] of recent) if (now - times.at(-1) > 60000) recent.delete(a);
+  const times = (recent.get(address) || []).filter(t => now - t < 60000);
+  if (times.length >= 20) return true;
+  recent.set(address, [...times, now]); return false;
+}
+
 export function GET() { return json({ ai: !!key() }); }
 
 export async function POST(request) {
@@ -80,6 +90,8 @@ export async function POST(request) {
   let text;
   try { text = (await request.json()).text; } catch { return json({ error: 'Send JSON with a text field.' }, 400); }
   if (typeof text !== 'string' || !text.trim() || text.length > MAX) return json({ error: `Send between 1 and ${MAX} characters.` }, 400);
+  const address = request.headers.get('x-forwarded-for')?.split(',')[0].trim();      // missing on your own computer: no limit there
+  if (address && tooMany(address)) return json({ error: 'Too many reviews in one minute.' }, 429);
   try { return json(await markPhrases(text)); } catch (e) {
     console.error('Review failed:', e.message);    // model names and error codes only, never the client's message
     return json({ error: 'The AI did not answer.', tried: e.message }, 502);

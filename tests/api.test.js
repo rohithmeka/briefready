@@ -44,3 +44,12 @@ test('when Gemini fails or sends nonsense, the page gets a clear error', async (
   gemini(['secret client words']); const r = await post({ text: 'a website' }); console.error = real;
   assert.equal(r.status, 502); assert.ok(!logged.join().includes('secret'));
 });
+
+test('one address gets at most 20 reviews a minute, and others are not affected', async () => {
+  process.env.GEMINI_API_KEY = 'k'; gemini([{ items: [] }]);
+  const send = (address, text = 'a website') => POST(new Request('http://x/api/review', { method: 'POST', headers: address ? { 'x-forwarded-for': address } : {}, body: JSON.stringify({ text }) })).then(r => r.status);
+  assert.equal(await send('1.1.1.1', ''), 400);                       // a refused message does not count
+  for (let n = 0; n < 20; n++) assert.equal(await send('1.1.1.1'), 200);
+  assert.equal(await send('1.1.1.1'), 429); assert.equal(await send('2.2.2.2'), 200);
+  for (let n = 0; n < 25; n++) assert.equal(await send(''), 200);      // your own computer
+});

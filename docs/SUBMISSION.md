@@ -21,7 +21,7 @@ All of these work now.
 - Click a phrase to see it in the original message
 - Clash finder for dates, budgets, page counts, and yes against no
 - Eleven website decisions with a visible score
-- Up to five ranked questions, copied in one click
+- Ranked questions in two messages: the five that matter most first, the smaller ones after the reply. Copy them, or open them in WhatsApp
 - Drawing of two websites that both fit the message
 - Client answers one by one, or by pasting a whole reply, where one sentence can answer several questions
 - Answers that decide nothing, such as "we will see", are refused
@@ -38,7 +38,7 @@ All of these work now.
 - Basic review for logos, videos and other projects
 
 ## 5. Architecture and implementation
-A plain HTML, CSS and JavaScript page and one serverless function. The function sends the masked message to Gemini and gets back phrases, topics and stances as fixed JSON. It saves and logs no messages. All decisions are made in `public/rules.js`: does the phrase exist in the message, is it plainly asked for, does another phrase disagree. The AI's reply is never shown to the user. The app only uses it to find positions in the original text, and copies from there. If Gemini fails, the same rules run alone. No database, login, framework or installed package.
+A plain HTML, CSS and JavaScript page and one serverless function. The function sends the masked message to Gemini and gets back phrases, topics and stances as fixed JSON. It saves and logs no messages. To limit reviews per minute it counts visitors’ internet addresses in memory, and never saves or logs them. All decisions are made in `public/rules.js`: does the phrase exist in the message, is it plainly asked for, does another phrase disagree. The AI's reply is never shown to the user. The app only uses it to find positions in the original text, and copies from there. If Gemini fails, the same rules run alone. No database, login, framework or installed package.
 
 Nothing is saved, on purpose. Client messages can hold private details, so there are no accounts and no stored history, as the Round 1 plan said. Closing the tab clears everything. To keep the work, the user copies the brief or saves it as a PDF. The cost is that a project cannot be opened again later. The planned client answer link would need a small database, with links that expire.
 
@@ -63,10 +63,16 @@ Nothing is saved, on purpose. Client messages can hold private details, so there
 18. **Possible conflicts are shown, not hidden.** "No login" and "customers should see their past orders" pull against each other. Nine such pairs are found by words, even far apart in the message. Both sentences stay, the page says why they pull apart, and the client is asked how to settle it, for example with a code or a private link instead of an account. Some of these pairs can be solved by a good design and others cannot hold in full. The app cannot tell which, so it says "possible" and asks the user to check. The 50 test messages raise none.
 19. **Very large systems get other decisions.** For a request about many countries or thousands of partner systems, questions about logo, pages and domain are left out. The page says that an expert must check whether the system can be built, and it never says Ready. This keeps the promise of Round 1: drawings and the Ready mark are for websites, and now also for small web apps.
 20. **The page now leads a first-time visitor.** Five numbered steps, one "What to do now" line with one button, and points grouped by meaning. A click on a phrase in the message opens its point, with the question to ask beside it, and "Answer" opens that question. "Open in WhatsApp" fills in the questions; the user picks the chat and sends them. In a basic review, "Confirm all" appears under the clear points, for a user who has read them. The rules behind the labels did not change.
+21. **Six people tried it, and the page changed the same night.** They liked the questions, but one called the page clumsy with bad spacing, and one said that 11 questions at once feel like homework. The layout has more space and fewer boxes, and the questions now go out as two messages. Two questions changed: ordering names a delivery app, and care asks who will change text, photos and prices. If the client does, the website needs an edit page, so care now scores 2 instead of 1. Details are in `docs/USER_TEST.md`.
+22. **One visitor can no longer use up the free AI quota.** An address gets 20 reviews a minute, and then the basic review takes over. This was a suggestion from a tester, as were the preview for shared links and a stricter file check in the local server. He sent a changed copy of the code; we wrote these three again and used none of his files.
 
 ## 7. Testing
-- 54 automatic tests, all passing.
-- A 55-check walk through the site in a real browser: empty and junk input, 12,000 characters, passwords, double clicks, AI down, slow or sending nonsense, a 375-pixel phone screen, keyboard only, and finding the way by pressing only the next button. All passing, using a stand-in for Gemini. The full log is in `docs/BROWSER_TESTS.md`.
+### With six people, 1 January 2027
+Each wrote their own questions for the bakery message first, and then used the live site. Of the eleven open decisions, their own lists touched 0, 0, 0, 4, 6 and 2. Nobody asked what "finished" means. Afterwards, four said that the questions are good, or that everything is. One would send them with small edits, one said the page needs fine tuning, and the two complaints in section 6, point 21, led to changes. All six have built websites for projects without pay, two are working and four are students who do projects every semester. The plan was five freelancers, but there was no time to find them. They know Rohith, and none of them told us that they do paid client work. The changed version has not been tested with people. Everything, including what went against us, is in `docs/USER_TEST.md`.
+
+### Automatic
+- 56 automatic tests, all passing.
+- A 58-check walk through the site in a real browser: empty and junk input, 12,000 characters, passwords, double clicks, AI down, slow or sending nonsense, a 375-pixel phone screen, keyboard only, and finding the way by pressing only the next button. All passing, using a stand-in for Gemini. The full log is in `docs/BROWSER_TESTS.md`.
 - Three requests that are not websites (a logo, a video and a poster) get the basic review: five questions, no drawings and never Ready.
 - Every trap on page 10 of the Round 1 plan gives the promised result, even when a stand-in AI wrongly calls everything wanted. Checking this on 1 January found one fault: the order "confirm everything" could itself be labelled Confirmed. It is fixed.
 - 6,800 random clicks and wrong inputs in 40 sessions, every answer box filled with junk twice, and the whole journey twice in a row: no script error, no blank screen, and Ready both times. The first run of this test, on 1 January, found a real crash: after an AI review of the gym logo, the brief did not open. It is fixed and has its own check.
@@ -122,12 +128,12 @@ Each set ran for the first time below. All labels were written before any run. T
 
 - This second table shows that the fixes work. It is not a fair score, because the fixes were made for these messages. The first runs are the fair score.
 - An earlier full run, before the six fixes in section 6, point 9, gave the same BriefReady scores: 0 of 36 and 66 of 68. The plain prompt had 14 of 36.
-- Points 10 to 20 of section 6 came after this run. They are covered by automatic tests, and the word check gives the same scores on all 50 messages.
+- Points 10 to 22 of section 6 came after this run. They are covered by automatic tests, and the word check gives the same scores on all 50 messages.
 - The labelled sets hold no long numbered lists. Long requests showed faults that these scores had not (points 13 to 17). They are now permanent tests.
 - These are small sets with labels by the author of the rules. They are a prototype check, not proof of reliability.
 - The original first-run results are in `results/`, in the files ending `-first-run.md`. Seven messages tried by hand on the live site are in `docs/LIVE_CHECK.md`.
 
-**Not done yet:** a second person's labels, user tests with freelancers, and a try with a real screen reader. The automatic phone checks used a phone-sized browser window. On 1 January Rohith also opened the live site on his own phone, and it worked.
+**Not done, for lack of time:** a second person's labels (a second person sent suggestions for the code, see section 6, point 22), tests with working freelancers, and a try with a real screen reader. The automatic phone checks used a phone-sized browser window. On 1 January Rohith also opened the live site on his own phone, and it worked.
 
 ## 8. Roadmap: the next three things
 1. **A link for the client.** They open it, see the two websites and tap the one they meant. Why: today the freelancer copies answers by hand, and could record one the client never gave. Needs: a small database and links that expire. Finished when: an answer in the brief comes from the client's own tap.

@@ -19,14 +19,15 @@ test('bakery example gives 3 confirmed, 5 unclear, 7 missing, as in the plan', (
   assert.deepEqual(s.counts, { confirmed: 3, unclear: 5, missing: 7, requested: 2 });
   assert.deepEqual(s.questions.slice(0, 5).map(q => q.score), [6, 5, 4, 4, 3]);
   assert.deepEqual(s.questions.slice(0, 5).map(q => q.q), [
-    'When someone wants to order, should they message you, pay on the website, or something else?',
+    'When someone wants to order, should they message you, pay on the website, or something else, such as a delivery app?',
     'Are Home, menu and contact the only pages in this job, or should it include others, such as the blog?',
     'You said “ASAP”. What date do you need it live?', 'What must be working for you to call it finished?', 'Who will write the text for the pages?']);
 });
 
-test('scores match page 8 of the plan', () => {
+// Care was 1 in the plan. User tests showed that a client who changes prices alone needs an edit page, so it can change the features.
+test('scores match page 8 of the plan, and care follows the user tests', () => {
   const s = R.standing({ text: 'x', type: 'website', items: [], answers: {} });
-  assert.deepEqual(Object.fromEntries(s.decisions.map(d => [d.id, d.score])), { features: 6, page_list: 5, deadline: 4, done: 4, content: 3, budget: 5, look: 3, domain: 3, structure: 2, approval: 2, care: 1 });
+  assert.deepEqual(Object.fromEntries(s.decisions.map(d => [d.id, d.score])), { features: 6, page_list: 5, deadline: 4, done: 4, content: 3, budget: 5, look: 3, domain: 3, structure: 2, approval: 2, care: 2 });
 });
 
 test('both replies lead to Ready, and the delegated choice needs an OK', () => {
@@ -427,4 +428,13 @@ test('other projects get five questions and are never Ready', () => {
     assert.equal(R.detectType(m), 'other', m); assert.equal(st.decisions.length, 5); assert.equal(st.ready, false);
     assert.ok(i.some(x => x.firm === 'in' && x.quote.includes(firm)), firm + ': ' + i.map(x => x.quote)); assert.ok(i.some(x => !x.firm && x.quote.includes(open)), open + ': ' + i.map(x => x.quote));
   }
+});
+
+test('points from the user tests of 1 January: delivery apps, and who changes the prices', () => {
+  assert.equal(R.checkAnswer('features', 'Through Swiggy and Zomato'), '');
+  for (const a of ['You do, on an edit page', 'I will change the prices myself', 'The builder does, every month', 'None']) assert.equal(R.checkAnswer('care', a), '', a);
+  const site = R.standing({ text: BAKERY, type: 'website', items: R.review(BAKERY, bakeryAI), answers: {} });
+  assert.equal(R.readReply('I will change the prices myself.', site.questions)[0].key, 'care');
+  const text = 'Build an expense tracker app.', app = R.standing({ text, type: 'website', items: R.review(text, null), answers: {} });
+  assert.ok(!/price/.test(app.questions.find(q => q.d.id === 'care').q), 'an app without prices is not asked about prices');
 });
