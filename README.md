@@ -54,7 +54,7 @@ If the AI is off or fails, the basic review runs in the browser. The word check 
 ## Test it
 
 ```
-npm test                    25 automatic tests
+npm test                    26 automatic tests
 npm run evaluate tune       20 messages used while building
 npm run evaluate unseen     10 messages kept aside until the rules were finished
 npm run evaluate mixed      10 mixed Hindi and English messages

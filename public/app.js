@@ -274,7 +274,7 @@ const actions = {
     if (S.busy) return; S.busy = true; draw(); say('Reading the message');
     const sent = masked(), mine = S;
     try {
-      const r = await fetch('/api/review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: sent }), signal: AbortSignal.timeout(25000) });
+      const r = await fetch('/api/review', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: sent }), signal: AbortSignal.timeout(45000) });
       const d = await r.json(); if (!r.ok) throw new Error(d.error);
       if (S === mine) begin(d.items, '', sent);
     } catch { if (S === mine) begin(null, 'The AI did not answer, so this is a basic review. Only the word check has read the message, and nothing is Confirmed until you agree with it.'); }

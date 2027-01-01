@@ -30,6 +30,13 @@ test('a busy model falls through to the next one; the older JSON format is tried
   calls = gemini([400, { items: [] }]); assert.equal((await post({ text: 'a website' })).status, 200); assert.equal(calls[0].url, calls[1].url); assert.ok(calls[1].body.generationConfig.responseMimeType);
 });
 
+test('the reason for a failure is given as codes only, and the key is tidied', async () => {
+  process.env.GEMINI_API_KEY = ' "abc"\n'; let sent;
+  globalThis.fetch = async (u, o) => { sent = o.headers['x-goog-api-key']; return Response.json({ error: { status: 'RESOURCE_EXHAUSTED', message: 'quoted client words' } }, { status: 429 }); };
+  const r = await (await post({ text: 'a website' })).json();
+  assert.equal(sent, 'abc'); assert.match(r.tried, /3\.5-flash-lite: 429 RESOURCE_EXHAUSTED/); assert.ok(!r.tried.includes('client'));
+});
+
 test('when Gemini fails or sends nonsense, the page gets a clear error', async () => {
   process.env.GEMINI_API_KEY = 'k';
   gemini([503]); assert.equal((await post({ text: 'a website' })).status, 502);

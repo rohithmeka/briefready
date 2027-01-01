@@ -46,7 +46,7 @@ A plain HTML, CSS and JavaScript page and one serverless function. The function 
 7. **A refusal covers only its own part of a run-on message.** Before this, "login not required" at the end refused the whole message.
 
 ## 7. Testing
-- 25 automatic tests, all passing.
+- 26 automatic tests, all passing.
 - A 41-check walk through the site in a real browser: empty and junk input, 4,000 characters, passwords, double clicks, AI down, slow or sending nonsense, a 375-pixel phone screen, and keyboard only. All passing, using a stand-in for Gemini. The full log is in `docs/BROWSER_TESTS.md`.
 - 30 labelled messages and 10 mixed-language messages, labelled before any run. Word check only:
 

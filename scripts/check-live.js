@@ -15,7 +15,7 @@ try {
   check((await (await fetch(site + '/api/review')).json()).ai === true, 'The AI key is set');
   check((await post({ text: '' })).status === 400, 'An empty message is refused');
   const t0 = Date.now(), r = await post({ text }), d = await r.json(), secs = ((Date.now() - t0) / 1000).toFixed(1);
-  check(r.ok, 'Gemini answers the bakery message', r.ok ? `${d.model}, ${secs} seconds` : d.error);
+  check(r.ok, 'Gemini answers the bakery message', r.ok ? `${d.model}, ${secs} seconds` : d.tried || d.error);
   if (r.ok) {
     const items = review(text, d.items), c = standing({ text, type: 'website', items, answers: {} }).counts;
     check(items.filter(i => i.label === 'confirmed').every(i => !/modern|ASAP|order|blog/i.test(i.quote)), 'No unclear phrase is Confirmed', `${c.confirmed} confirmed, ${c.unclear} unclear, ${c.missing} missing (the plan shows 3, 5, 7)`);
