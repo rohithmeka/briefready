@@ -10,6 +10,8 @@ const set = process.argv[2] || 'tune';
 const chosen = set === 'mixed' ? mixed : set === 'fresh' ? fresh : set === 'all' ? messages : set === 'unseen' ? messages.slice(20) : messages.slice(0, 20);
 const useAI = !!process.env.GEMINI_API_KEY;
 const wait = ms => new Promise(r => setTimeout(r, ms));
+// The free plan allows only a few requests a minute, so a refused call waits and tries again.
+const patient = async run => { for (let n = 0; ; n++) try { return await run(); } catch (e) { if (n === 3) throw e; console.log('Gemini is busy. Waiting 40 seconds...'); await wait(40000); } };
 const overlap = (a, b) => a && b && a.start < b.end && b.start < a.end;
 
 function score(run) {
@@ -57,11 +59,12 @@ out += `\n## Word check only (no AI)\n\nCounts a phrase as Confirmed when it pas
 if (useAI) {
   const full = [], plain = { invented: 0, trapsConfirmed: 0, traps: 0 }, broken = [];
   for (const m of chosen) {
+    console.log(`Message ${chosen.indexOf(m) + 1} of ${chosen.length}`);
     try {
-      full.push({ m, items: review(m.text, (await markPhrases(m.text)).items) });
+      full.push({ m, items: review(m.text, (await patient(() => markPhrases(m.text))).items) });
       await wait(4500);
       const list = { type: 'array', items: { type: 'string' } };
-      const { data } = await callGemini('Turn this project request into a brief. List what is confirmed, what is unclear and what is missing. Do not assume.', m.text, { type: 'object', required: ['confirmed', 'unclear', 'missing'], properties: { confirmed: list, unclear: list, missing: list } });
+      const { data } = await patient(() => callGemini('Turn this project request into a brief. List what is confirmed, what is unclear and what is missing. Do not assume.', m.text, { type: 'object', required: ['confirmed', 'unclear', 'missing'], properties: { confirmed: list, unclear: list, missing: list } }));
       plain.traps += m.open.length;
       for (const line of data.confirmed) if (!locate(m.text, line)) plain.invented++;
       for (const q of m.open) if (data.confirmed.some(l => l.toLowerCase().includes(q.toLowerCase()))) plain.trapsConfirmed++;

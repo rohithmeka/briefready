@@ -10,7 +10,7 @@ http.createServer(async (req, res) => {
   let body = ''; for await (const part of req) body += part;
   const sent = JSON.parse(body); seen.push(sent.contents[0].parts[0].text);
   if (mode === 'down') return res.writeHead(503).end('{}');
-  if (mode === 'old' && sent.generationConfig.responseFormat) return res.writeHead(400).end('{}');
+  if (mode === 'old' && sent.generationConfig.responseMimeType) return res.writeHead(400).end('{}');
   if (mode === 'slow') await new Promise(r => setTimeout(r, 3000));
   res.end(JSON.stringify({ candidates: [{ content: { parts: [{ text: mode === 'junk' ? 'not json' : JSON.stringify({ items }) }] } }] }));
 }).listen(4010);

@@ -24,10 +24,10 @@ test('unknown topics and stances from the AI are dropped', async () => {
   assert.deepEqual((await (await post({ text: 'a website' })).json()).items, [{ quote: 'website', topic: 'deliverable', stance: 'wanted', conflicts_with: [] }]);
 });
 
-test('a busy model falls through to the next one; the older JSON format is tried after a 400', async () => {
+test('a busy model falls through to the next one; the other JSON format is tried after a 400', async () => {
   process.env.GEMINI_API_KEY = 'k';
   let calls = gemini([429, { items: [] }]); assert.equal((await post({ text: 'a website' })).status, 200); assert.notEqual(calls[0].url, calls[1].url);
-  calls = gemini([400, { items: [] }]); assert.equal((await post({ text: 'a website' })).status, 200); assert.equal(calls[0].url, calls[1].url); assert.ok(calls[1].body.generationConfig.responseMimeType);
+  calls = gemini([400, { items: [] }]); assert.equal((await post({ text: 'a website' })).status, 200); assert.equal(calls[0].url, calls[1].url); assert.ok(calls[0].body.generationConfig.responseMimeType && calls[1].body.generationConfig.responseFormat);
 });
 
 test('the reason for a failure is given as codes only, and the key is tidied', async () => {

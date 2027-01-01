@@ -1,7 +1,7 @@
 // The only server code. It keeps the Gemini key private, asks for phrases, and saves nothing.
 const TOPICS = ['deliverable', 'features', 'page_list', 'deadline', 'done', 'content', 'budget', 'look', 'domain', 'structure', 'approval', 'care', 'other'];
 const STANCES = ['wanted', 'refused', 'conditional', 'later', 'unsure'];
-const MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash'];   // the quickest first
+const MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash'];   // the quickest first
 export const MAX = 4000;
 
 const schema = {
@@ -38,8 +38,8 @@ const key = () => (process.env.GEMINI_API_KEY || '').replace(/[\s"']/g, '');
 export async function callGemini(prompt, text, format, each = 15000) {
   const models = process.env.GEMINI_MODEL ? [process.env.GEMINI_MODEL.trim()] : MODELS;
   const quick = { thinkingConfig: { thinkingLevel: 'low' } };   // marking phrases needs little thinking
-  // Two ways to ask for fixed JSON: the current one, then an older, plainer one if the first is not accepted.
-  const ways = [{ ...quick, responseFormat: { text: { mimeType: 'application/json', schema: format } } }, { responseMimeType: 'application/json', responseJsonSchema: format }];
+  // Two ways to ask for fixed JSON. In real runs Gemini refused the newer one every time, so the one that works goes first.
+  const ways = [{ responseMimeType: 'application/json', responseJsonSchema: format }, { ...quick, responseFormat: { text: { mimeType: 'application/json', schema: format } } }];
   const tried = [], end = Date.now() + 40000;
   for (const model of models) for (const generationConfig of ways) {
     const left = Math.min(each, end - Date.now());

@@ -44,9 +44,10 @@ A plain HTML, CSS and JavaScript page and one serverless function. The function 
 5. **Confirmed now needs a plain request.** The plan only looked for warning words. A test with a deliberately wrong AI showed that 43 of 62 sentences such as "our competitor has a chatbot" got through. Now a request word must stand directly beside the phrase. Anything else is Unclear.
 6. **Some decisions can be marked "Not needed".** Small jobs do not always need a care plan. It still needs the client's OK.
 7. **A refusal covers only its own part of a run-on message.** Before this, "login not required" at the end refused the whole message.
+8. **Long phrases are split.** The first runs with the real Gemini showed that a clear point could carry an open one into Confirmed. Each point inside a phrase is now checked alone.
 
 ## 7. Testing
-- 26 automatic tests, all passing.
+- 32 automatic tests, all passing.
 - A 41-check walk through the site in a real browser: empty and junk input, 4,000 characters, passwords, double clicks, AI down, slow or sending nonsense, a 375-pixel phone screen, and keyboard only. All passing, using a stand-in for Gemini. The full log is in `docs/BROWSER_TESTS.md`.
 - 30 labelled messages and 10 mixed-language messages, labelled before any run. Word check only:
 
@@ -70,9 +71,26 @@ Each new batch still found holes, so more must exist. They matter only when the 
 
 After the fixes, the unseen messages are no longer unseen, so the first run is the fair result.
 
-- Real Gemini on the live site, 1 January 2027: two messages tried by hand, both answered. Seven firm points were Confirmed, one was left Unclear, and none of the six open phrases was Confirmed. See `docs/LIVE_CHECK.md`. Two messages show that it works, not how often it is right.
+### With the real Gemini, 1 January 2027
 
-**Not done yet:** the 40 labelled messages with the real Gemini, the comparison with a plain prompt, a second person's labels, and user tests with freelancers.
+Each set ran for the first time below. All labels were written before any run. The last column is the same Gemini told only "do not assume".
+
+| First run | Answered | Open phrases wrongly Confirmed | Firm points Confirmed | Plain prompt: open phrases in a confirmed line |
+|---|---|---|---|---|
+| 10 unseen | 10 | 2 of 11 | 24 of 24 | 3 of 11 |
+| 10 mixed Hindi and English | 10 | 1 of 10 | 16 of 18 | 2 of 10 |
+| 10 fresh, written after the first fix | 9 | 2 of 12 | 23 of 25 | 7 of 12 |
+| **Together** | **29 of 30** | **5 of 33 (15%)** | **63 of 67 (94%)** | **12 of 33 (36%)** |
+
+- All 100 stated points were found.
+- Every line BriefReady confirmed is the client's own words. The plain prompt gave 91 confirmed lines that are not. Some of those may be fair rewording.
+- The target for open phrases was 0, and it was missed. Four of the five mistakes were one pattern: "Four pages:" followed by five names.
+- After the first fix, unseen and mixed ran again: 0 of 17 open phrases wrongly Confirmed, 17 of 20 messages answered because Gemini's free limit was reached.
+- The fresh set then led to a second fix. In a simulation, about 98,600 single wrong AI replies to these 50 messages put no open phrase into Confirmed. The real Gemini has not scored the sets again since that second fix.
+- These are small sets with labels by the author of the rules. They are a prototype check, not proof of reliability.
+- The original first-run results are in `results/`, in the files ending `-first-run.md`. Two messages tried by hand on the live site are in `docs/LIVE_CHECK.md`.
+
+**Not done yet:** a second person's labels, and user tests with freelancers.
 
 ## 8. Roadmap: the next three things
 1. **A link for the client.** They open it, see the two websites and tap the one they meant. Why: today the freelancer copies answers by hand, and could record one the client never gave. Needs: a small database and links that expire. Finished when: an answer in the brief comes from the client's own tap.

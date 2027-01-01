@@ -167,6 +167,20 @@ test('a firm point cannot carry an open one along, whatever the AI marks', () =>
   }
 });
 
+test('a list after "pages:" is read whole, even with names the code does not know', () => {
+  const l = label('Website for our academy. Three pages: Home, Coaches, Fees, Gallery and Contact.', null);
+  assert.ok(l.includes('unclear: Three pages') && l.includes('unclear: Home, Coaches, Fees, Gallery and Contact'), l.join());
+});
+
+test('the thing being made is confirmed from its plain words when the AI marks a longer phrase', () => {
+  assert.ok(label('Mere gym ke liye website. Gallery chahiye.', ai(['gym ke liye website', 'deliverable'])).includes('confirmed in: website'));
+  assert.ok(!label('Maybe a website for my gym.', ai(['Maybe a website for my gym', 'deliverable'])).some(l => l.startsWith('confirmed')));
+});
+
+test('"order food and pay" leaves how to pay open', () => {
+  assert.ok(label('Customers should order food and pay.', ai(['pay', 'features'], ['order food', 'features'])).every(l => l.startsWith('unclear')));
+});
+
 test('odd input never throws', () => {
   for (const t of ['', '   ', '!!!', '🍰🍰🍰', 'a'.repeat(4000), '((([[[', 'İİİ website İİ', '\n\n\n', '<script>alert(1)</script> website', '? . ? .', 'no no no not never']) {
     const type = R.detectType(t) || 'other';

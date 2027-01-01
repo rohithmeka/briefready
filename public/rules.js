@@ -87,14 +87,15 @@ const FIRM_DATE = `(?:(?:by|before|on|until|till) )?(?:${DAY},? )?(?:\\d{1,2}(?:
 const SOFT_DATE = `(?:(?:launch|live|ready|by|before|on|next|this) )*\\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b|\\b(?:by )?(?:tomorrow|tonight|next week|this week(?:end)?|next month|this month)\\b|\\bkal tak\\b|(?:by |before )?(?:the )?end of (?:the |this |next )?(?:week|month|year|${MONTH})\\b|(?:(?:in|within|take|takes|about) )?\\b${NUM} (?:days?|weeks?|months?)\\b|\\b(?:in|by) ${MONTH}\\b|\\bbefore (?:diwali|christmas|pongal|holi|eid|new year|sankranti|the wedding|the event)\\b`;
 const COLOUR = '(?:black|white|gold(?:en)?|silver|red|blue|navy|green|yellow|orange|pink|purple|maroon|brown|grey|gray|beige|cream|teal)';
 const PAGE = '(?:home(?: ?page)?|about(?: us)?|contact(?: us)?|menu|services?|products?|gallery|portfolio|pricing|prices|faqs?|team|testimonials?|reviews|shop|blog|news|events?|courses?|classes|admissions?|projects?|careers?|locations?|booking|rooms?|work|donate|results|schedule|timetable|facilities|doctors|teachers)';
+const NAME = '(?:about us|contact us|[a-z]+)';
 const MATERIAL = '(?:photos?|pictures?|pics|images?|text|content|copy|wording|writing|articles|videos?)';
 const MONEY = '(?:₹ ?|rs\\.? ?|inr ?|\\$ ?|usd ?)\\d[\\d,]*(?:\\.\\d+)?(?: ?(?:k|lakhs?|thousand)\\b)?|\\d[\\d,]*(?:\\.\\d+)? ?(?:k|lakhs?|thousand|rupees)\\b';
 
 // Features. "wide" means the word has more than one normal way to build it.
 export const FEATURES = [
   ['order', `(?<!in )\\b(?:place |take |accept )?(?:online )?order(?:s|ing)?\\b(?: (?:cakes?|food|online|products?|items?|flowers|books|sweets|tiffins?|(?:on|via|through|by|from) (?:whatsapp|phone|message|call)))*`, true],
-  ['booking', `\\b(?:online )?book(?:ing)?s? (?:(?:a|an|the) )?(?:appointments?|tables?|rooms?|slots?|classes|class|tickets?|online|visits?|system|form|session)s?\\b(?: online)?|\\b(?:(?:table|room|appointment|slot|class|ticket|online) bookings?|appointments?|reservations?)\\b`, true],
-  ['payment', `\\b(?:secure )?(?:online )?payments?(?: (?:system|gateway|link|option))?\\b|\\bpay (?:online|(?:by|via|through|with|using) \\w+|on the (?:site|website))\\b`, true],
+  ['booking', `\\b(?:online )?book(?:ing)?s? (?:(?:a|an|the) )?(?:appointments?|tables?|rooms?|slots?|classes|class|tickets?|online|visits?|system|form|session)s?\\b(?: online)?|\\b(?:(?:(?:table|room|appointment|slot|class|ticket|online) )?bookings?|appointments?|reservations?)\\b`, true],
+  ['payment', `\\b(?:secure )?(?:online )?payments?(?: (?:system|gateway|link|option))?\\b|^(?:and )?pay$|(?<=\\band )pay\\b(?! (?:by|via|through|with|using|on|online|\\S*\\d))|\\bpay (?:online|(?:by|via|through|with|using) \\w+|on the (?:site|website))\\b`, true],
   ['login', `\\b(?:log ?in|sign ?up|sign ?in|user accounts?|members? area)\\b`, true],
   ['form', `\\b(?:contact|enquiry|inquiry|feedback|admission|registration|quote) form\\b`],
   ['chat', `\\bwhatsapp (?:button|chat|link|icon)\\b|\\blive chat\\b|\\bchatbot\\b`],
@@ -121,6 +122,7 @@ const FINDERS = [
   ['domain', `[^.!?\\n,]*\\b(?:domain|hosting)\\b[^.!?\\n,]*`],
   ['look', `(?:(?:use|match|follow|in) )?(?:our |my |the )?(?:logo(?:'s)?|brand)(?:'s)? colou?rs?\\b|\\bfollow (?:our|my|the) (?:existing )?logo\\b|\\b${COLOUR}(?:(?:, | and | & |/| aur )${COLOUR})*\\b(?: (?:colou?rs?|theme))?|\\b(?:similar to|like|inspired by) (?:https?://\\S+|\\S+\\.(?:com|in|org)\\b)`],
   ['structure', `\\bseparate pages?\\b|\\b(?:one|single)[- ](?:long |scrolling )?page\\b|\\bsections (?:of|on) (?:one|a single) page\\b`],
+  ['page_list', `(?<=\\bpages?(?: ?[:-]| are:?) ?)${NAME}(?:, ?(?:(?:and|&|aur) )?${NAME})*(?: (?:and|&|aur) ${NAME})?(?<=[,&] ?${NAME}|(?:and|aur) ${NAME})`],   // any names after "pages:", known or not
   ['page_list', `\\b${PAGE}(?:(?:, ?(?:and |& )?| and | & | aur |/)${PAGE})+\\b|\\b${PAGE}(?= page\\b)|\\b(?:only |just |exactly |sirf )?${NUM}[- ]pages?\\b|\\bonly (?:those|these)(?: \\w+)?(?: pages?)?|\\b[a-z]+(?:, [a-z]+)+,? (?:and|&|aur) [a-z]+(?= pages\\b)`],
   ...FEATURES.map(([name, re]) => ['features', re, name]),
   ['deliverable', `(?<!our )(?<!my )(?<!the )(?<!your )\\b(?:(?:e-?commerce|business|portfolio|wedding|company|school|personal|mobile|android|online) )?(?:web ?site|site|landing page|web ?app|app|logo|videos?|posters?|brochure|flyer|banner|branding|business cards?|online store)\\b(?: for (?:(?:our|my|the|a|an|his|her|their) )?${STOP}[a-z]+(?: ${STOP}[a-z]+){0,2})?`],
@@ -306,7 +308,10 @@ export function review(text, ai, sent = text) {
       const own = words.find(w => overlaps(w, span) && w.end - w.start >= (span.end - span.start) / 2);
       const topic = own && (own.topic === 'page_list' || a.topic !== 'deliverable') ? own.topic : a.topic;
       if (own?.topic === 'page_list') span = { start: own.start, end: own.end };   // "Home and Contact pages": the names are one point, "pages" is another
-      const m = own?.reason === 'pages' ? { reason: 'pages' } : meaning(text, span, !own && FULL_TOPICS.includes(topic) ? 'other' : topic);
+      // "our company website": when only the longer wording fails, the code's own plain words for the thing being made are used.
+      const what = a.topic === 'deliverable' && !meaning(text, span, topic).side && words.find(w => w.topic === 'deliverable' && w.side && w.start >= span.start && w.end <= span.end);
+      const m = what ? { side: what.side } : own?.reason === 'pages' ? { reason: 'pages' } : meaning(text, span, !own && FULL_TOPICS.includes(topic) ? 'other' : topic);
+      if (what) span = { start: what.start, end: what.end };
       if (m.whole && span.end <= m.whole.end && (m.reason || m.side === 'out')) span = { start: m.whole.start, end: m.whole.end };
       const hit = words.find(w => w.clash && overlaps(w, span));  // the client's own words already disagree
       if (hit?.topic === 'page_list' && span.start >= hit.start && span.end <= hit.end) span = { start: hit.start, end: hit.end };

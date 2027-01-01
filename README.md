@@ -48,7 +48,7 @@ If the AI is off or fails, the basic review runs in the browser. The word check 
 | `public/app.js` | The page |
 | `api/review.js` | The only server code. Calls Gemini, saves nothing |
 | `server.js` | Runs the site on your computer. Vercel does not use it |
-| `tests/` | Automatic tests, 30 labelled messages, 10 mixed Hindi and English messages, and 111 attack sentences |
+| `tests/` | Automatic tests, 40 labelled messages, 10 mixed Hindi and English messages, and 111 attack sentences |
 | `docs/BROWSER_TESTS.md` | The log of the last browser run, written by the test itself |
 | `docs/USER_TEST.md` | The sheet for testing with real people |
 | `scripts/evaluate.js` | Scores the labelled messages |
@@ -56,10 +56,11 @@ If the AI is off or fails, the basic review runs in the browser. The word check 
 ## Test it
 
 ```
-npm test                    26 automatic tests
+npm test                    32 automatic tests
 npm run evaluate tune       20 messages used while building
 npm run evaluate unseen     10 messages kept aside until the rules were finished
 npm run evaluate mixed      10 mixed Hindi and English messages
+npm run evaluate fresh      10 messages written after the first fix
 python tests/browser/walkthrough.py            41 checks in a real browser (setup is at the top of the file)
 npm run check-live https://your-site.vercel.app    checks the published site with the real Gemini
 ```
@@ -68,6 +69,7 @@ With a key set, `evaluate` also scores the full AI review and compares it with t
 
 ## Known limits
 
+- On first runs with the real Gemini, 5 of 33 open phrases were wrongly Confirmed (15%). The same AI with a plain "do not assume" prompt did it for 12 of 33. The causes are fixed, but other wordings can still get through. Details are in `docs/SUBMISSION.md`.
 - Word lists miss unusual wording. In the first run on unseen messages, the word check found 86% of the stated points, below the 90% target.
 - Cruel wording can still fool the code if the AI is wrong at the same moment. In the last fresh batch of 25 attack sentences, 16 got through on the first run. They are fixed, but new ones will exist.
 - The strict rule means some real requests stay Unclear and cost one extra question. That is the intended trade.
