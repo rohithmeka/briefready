@@ -86,11 +86,12 @@ function highlight(st) {
 
 const title = t => R.TEMPLATES[S.type].find(d => d.id === t)?.title || { deliverable: 'What is being made', other: 'Other point', ...Object.fromEntries(R.TEMPLATES.website.map(d => [d.id, d.title])) }[t] || t;
 const tag = i => i.label === 'confirmed' ? '<b class="tag lc">Confirmed</b>' : '<b class="tag lu">Unclear</b>';
-const side = i => i.side === 'out' ? 'Not included' : 'Included';
+const side = i => R.standsAs(i);
+const year = (topic, text) => topic === 'deadline' && R.readAs(text) ? `. Read as ${R.readAs(text)}` : '';   // shows the year that was understood
 
 function reviewView(st) {
   const row = i => `<div class="item"><span>${tag(i)}</span><div><button class="quote" data-do="show" data-k="${i.id}" aria-label="Show in message: ${esc(i.quote)}"><q class="${i.label === 'confirmed' ? 'c' : 'u'}">${esc(i.quote)}</q></button>
-    <p class="small grey">${i.label === 'confirmed' ? side(i) + '. ' : ''}${title(i.topic)}${i.label === 'confirmed' ? '' : '. ' + esc(st.isAnswered(i) ? 'Answered by the client' : R.why(i))}</p></div>
+    <p class="small grey">${i.label === 'confirmed' ? side(i) + '. ' : ''}${title(i.topic)}${i.label === 'confirmed' ? year(i.topic, i.quote) : '. ' + esc(st.isAnswered(i) ? 'Answered by the client' : R.why(i))}</p></div>
     <span>${i.label === 'confirmed' ? `<button class="sm" id="b-${i.id}" data-do="lower" data-k="${i.id}">Not firm</button>` : i.firm && !st.isAnswered(i) ? `<button class="sm" id="b-${i.id}" data-do="confirm" data-k="${i.id}">Confirm ${i.firm === 'out' ? 'as not included' : ''}</button>` : ''}</span></div>`;
   const sure = S.items.filter(i => i.label === 'confirmed'), not = S.items.filter(i => i.label !== 'confirmed');
   const waiting = not.filter(i => i.firm && !st.isAnswered(i)).length;
@@ -184,13 +185,13 @@ function sitesView(st) {
 
 // ---------- Brief ----------
 function briefRows(st) {
-  const rows = [], line = i => ({ kind: i.edited !== undefined ? 'edited' : 'sure', id: i.id, text: i.edited ?? i.quote, side: i.side });
+  const rows = [], line = i => ({ kind: i.edited !== undefined ? 'edited' : 'sure', id: i.id, text: i.edited ?? i.quote, as: side(i) + year(i.topic, i.quote) });
   const mineOf = d => S.items.filter(i => d ? i.topic === d.id || (d.id === 'features' && !R.TEMPLATES[S.type].some(x => x.id === i.topic) && i.topic !== 'deliverable') : i.topic === 'deliverable');
   const lines = items => items.filter(i => i.label === 'confirmed' || i.edited !== undefined).map(line);
   rows.push({ id: 'project', title: 'Project', lines: [...lines(mineOf(null)), ...mineOf(null).filter(i => i.label !== 'confirmed' && i.edited === undefined).map(i => ({ kind: 'open', quotes: [i.quote] }))] });
   for (const d of st.decisions) {
     const out = lines(mineOf(d));
-    for (const [k, a] of Object.entries(S.answers)) if (k.split(':')[0] === d.id && (a.kind === 'client' || a.ok)) out.push({ kind: 'answer', text: a.text, about: S.items.filter(i => k.startsWith('features:') && (i.name === k.split(':')[1] || i.id === k.split(':')[1]) && i.label !== 'confirmed').map(i => i.quote)[0], source: sourceOf(a) });
+    for (const [k, a] of Object.entries(S.answers)) if (k.split(':')[0] === d.id && (a.kind === 'client' || a.ok)) out.push({ kind: 'answer', text: a.text, as: (t => t === 'Included' ? '' : t + '. ')(a.none || a.kind === 'builder' ? 'Included' : R.standsAs({ topic: d.id, quote: a.text, side: 'in' })) + (year(d.id, a.text) ? year(d.id, a.text).slice(2) + '. ' : ''), about: S.items.filter(i => k.startsWith('features:') && (i.name === k.split(':')[1] || i.id === k.split(':')[1]) && i.label !== 'confirmed').map(i => i.quote)[0], source: sourceOf(a) });
     for (const q of st.questions.filter(q => q.d.id === d.id)) out.push({ kind: 'open', quotes: q.items.filter(i => i.edited === undefined).map(i => i.quote), wait: S.answers[q.key]?.text });
     rows.push({ id: d.id, title: d.title, lines: out });
   }
@@ -200,38 +201,41 @@ function briefRows(st) {
 
 function briefView(st) {
   const show = (r, l) => l.kind === 'open' ? `<div class="line"><b class="tag lm">To be confirmed</b> ${l.quotes.map(x => `<q class="u">${esc(x)}</q>`).join(' ')}${l.wait ? ` <span class="small">Your choice, waiting for OK: ${esc(l.wait)}</span>` : ''}</div>`
-    : l.kind === 'answer' ? `<div class="line">${l.about ? `<q class="q">${esc(l.about)}</q>: ` : ''}<q class="c">${esc(l.text)}</q><div class="row small"><b class="tag lc">Confirmed</b><span class="grey">${esc(l.source)}</span></div></div>`
-    : `<div class="line"><textarea rows="1" id="e-${l.id || r.id + l.n}" data-edit="${l.id || ''}" data-note="${r.id}" data-n="${l.n ?? ''}" aria-label="${esc(r.title)} line">${esc(l.text)}</textarea><div class="row small">${l.kind === 'sure' ? `<b class="tag lc">Confirmed</b><span class="grey">${l.side === 'out' ? 'Not included' : 'Included'}. The client’s words</span>` : `<b class="tag ln">Builder’s note</b><span class="grey">Not said by the client</span>${l.kind === 'edited' ? `<button class="sm" data-do="restore" data-k="${l.id}">Put the client’s words back</button>` : `<button class="sm" data-do="dropnote" data-k="${r.id}" data-n="${l.n}">Delete note</button>`}`}</div></div>`;
+    : l.kind === 'answer' ? `<div class="line">${l.about ? `<q class="q">${esc(l.about)}</q>: ` : ''}<q class="c">${esc(l.text)}</q><div class="row small"><b class="tag lc">Confirmed</b><span class="grey">${esc(l.as + l.source)}</span></div></div>`
+    : `<div class="line"><textarea rows="1" id="e-${l.id || r.id + l.n}" data-edit="${l.id || ''}" data-note="${r.id}" data-n="${l.n ?? ''}" aria-label="${esc(r.title)} line">${esc(l.text)}</textarea><div class="row small">${l.kind === 'sure' ? `<b class="tag lc">Confirmed</b><span class="grey">${esc(l.as)}. The client’s words</span>` : `<b class="tag ln">Builder’s note</b><span class="grey">Not said by the client</span>${l.kind === 'edited' ? `<button class="sm" data-do="restore" data-k="${l.id}">Put the client’s words back</button>` : `<button class="sm" data-do="dropnote" data-k="${r.id}" data-n="${l.n}">Delete note</button>`}`}</div></div>`;
   const list = checklist(st);
   return `<h2 id="h" tabindex="-1">Brief: ${st.ready ? 'ready to build from' : 'draft'}</h2>
   <div class="row"><button class="main" data-do="copyb">Copy the brief</button><button data-do="print">Print or save as PDF</button></div>
   <p class="grey">Edit any line. If you change the client’s words, the line becomes a builder’s note and the point opens again.</p>
   <div class="brief"><div>${briefRows(st).map(r => `<div class="brow"><b>${r.title}</b><div>${r.lines.map(l => show(r, l)).join('') || '<p class="grey">Nothing stated.</p>'}<button class="plain small" data-do="addnote" data-k="${r.id}" id="n-${r.id}" aria-label="Add a note to ${esc(r.title)}">Add a note</button></div></div>`).join('')}</div>
   <div class="box"><h3>Deliverables checklist</h3><ul class="check">${list.sure.map(x => `<li><label><input type="checkbox" id="t-${esc(x)}" data-tick="${esc(x)}" ${S.ticks[x] ? 'checked' : ''}><span>${esc(x)}</span></label></li>`).join('') || '<li class="grey">Nothing is confirmed yet.</li>'}</ul>
+  ${list.theirs.length ? `<h3 style="margin-top:14px">From the client, not built</h3><ul class="check">${list.theirs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
   ${list.wait.length ? `<h3 style="margin-top:14px">Waiting for the client</h3><ul class="check">${list.wait.map(x => `<li class="wait">${esc(x)}</li>`).join('')}</ul>` : ''}</div></div>`;
 }
 
+const fromClient = i => /^Client/.test(R.standsAs(i));             // not work for the builder
 function checklist(st) {
-  const sure = S.items.filter(i => i.label === 'confirmed' && i.side === 'in' && ['page_list', 'features', 'content', 'deliverable'].includes(i.topic))
+  const sure = S.items.filter(i => i.label === 'confirmed' && i.side === 'in' && ['page_list', 'features', 'content', 'domain', 'deliverable'].includes(i.topic) && !fromClient(i))
     .flatMap(i => i.topic === 'page_list' && st.names.length ? (/\d|only|three|two|four|five|six/i.test(i.quote) ? [] : R.splitList(i.quote).map(n => n[0].toUpperCase() + n.slice(1) + ' page')) : [i.quote]);
-  for (const [k, a] of Object.entries(S.answers)) if (/^(features|content|page_list|deliverables)/.test(k) && (a.kind === 'client' || a.ok) && !/^(no\b|none|client chose: no\b)/i.test(a.text)) {
+  for (const [k, a] of Object.entries(S.answers)) if (/^(features|content|domain|page_list|deliverables)/.test(k) && !fromClient({ topic: k, quote: a.text, side: 'in' }) && (a.kind === 'client' || a.ok) && !/^(no\b|none|client chose: no\b)/i.test(a.text)) {
     if (k === 'page_list' && st.names.length) continue;            // the named pages are already listed
     const about = k.startsWith('features:') && S.items.find(i => i.label !== 'confirmed' && (i.name === k.split(':')[1] || i.id === k.split(':')[1]));
     sure.push((about ? about.quote + ': ' : '') + a.text);
   }
-  return { sure: [...new Set(sure)], wait: st.questions.map(q => q.items[0] && q.d.id === 'features' ? `${q.d.title}: ${q.items[0].quote}` : q.d.partial ? '' : missingName(st.decisions.find(d => d.id === q.d.id))) .filter(Boolean) };
+  const theirs = [...S.items.filter(i => i.label === 'confirmed' && fromClient(i)).map(i => i.quote), ...Object.entries(S.answers).filter(([k, a]) => a.kind === 'client' && fromClient({ topic: k, quote: a.text, side: 'in' })).map(([, a]) => a.text)];
+  return { sure: [...new Set(sure)], theirs: [...new Set(theirs)], wait: st.questions.map(q => q.items[0] && q.d.id === 'features' ? `${q.d.title}: ${q.items[0].quote}` : q.d.partial ? '' : missingName(st.decisions.find(d => d.id === q.d.id))) .filter(Boolean) };
 }
 
 function briefText(st) {
   const out = [`PROJECT BRIEF (${st.ready ? 'ready' : st.core && S.type === 'website' ? 'core settled, not ready' : 'draft'})`, ''];
   for (const r of briefRows(st)) {
     out.push(r.title.toUpperCase());
-    for (const l of r.lines.filter(l => l.kind === 'open' || l.text.trim())) out.push(l.kind === 'open' ? `- To be confirmed${l.quotes.length ? ': ' + l.quotes.map(x => `“${x}”`).join(', ') : ''}${l.wait ? ` (builder suggests: ${l.wait})` : ''}` : l.kind === 'answer' ? `- ${l.about ? `“${l.about}”: ` : ''}“${l.text}” [${l.source}]` : l.kind === 'sure' ? `- “${l.text}” [Confirmed, ${l.side === 'out' ? 'not included' : 'included'}]` : `- ${l.text} [Builder’s note, not said by the client]`);
+    for (const l of r.lines.filter(l => l.kind === 'open' || l.text.trim())) out.push(l.kind === 'open' ? `- To be confirmed${l.quotes.length ? ': ' + l.quotes.map(x => `“${x}”`).join(', ') : ''}${l.wait ? ` (builder suggests: ${l.wait})` : ''}` : l.kind === 'answer' ? `- ${l.about ? `“${l.about}”: ` : ''}“${l.text}” [${l.as}${l.source}]` : l.kind === 'sure' ? `- “${l.text}” [Confirmed. ${l.as}]` : `- ${l.text} [Builder’s note, not said by the client]`);
     if (!r.lines.some(l => l.kind === 'open' || l.text.trim())) out.push('- Nothing stated');
     out.push('');
   }
   const list = checklist(st);
-  return out.concat('CHECKLIST', ...list.sure.map(x => `[${S.ticks[x] ? 'x' : ' '}] ${x}`), ...list.wait.map(x => `[?] ${x} (waiting for the client)`)).join('\n');
+  return out.concat('CHECKLIST', ...list.sure.map(x => `[${S.ticks[x] ? 'x' : ' '}] ${x}`), ...list.theirs.map(x => `[-] ${x} (from the client)`), ...list.wait.map(x => `[?] ${x} (waiting for the client)`)).join('\n');
 }
 
 async function copy(text, done) {
@@ -320,7 +324,7 @@ const actions = {
     for (const m of S.matches) if (m.key && !m.problem) (by[m.key] ||= []).push(m.quote);
     for (const [k, l] of Object.entries(by)) { const t = l.join('. '); R.isDelegated(t) ? save(k, '', 'builder') : save(k, t); saved++; }
     const left = S.matches.filter(m => m.problem || !m.key);
-    S.matches = left.length ? left : null; S.reply = left.map(m => m.quote).join('. '); S.errors.reply = saved ? '' : 'None of these can be saved yet. See the notes beside each one.';
+    S.matches = left.length ? left : null; S.reply = [...new Set(left.map(m => m.quote))].join('. '); S.errors.reply = saved ? '' : 'None of these can be saved yet. See the notes beside each one.';
     draw('#h'); if (saved) progress(before);
   },
   restore(e) { const i = item(e.k); Object.assign(i, { label: 'confirmed', side: i.firm, edited: undefined, at: 0 }); draw(); say('The client’s words are back'); },

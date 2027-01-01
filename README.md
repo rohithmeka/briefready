@@ -56,7 +56,7 @@ If the AI is off or fails, the basic review runs in the browser. The word check 
 ## Test it
 
 ```
-npm test                    32 automatic tests
+npm test                    39 automatic tests
 npm run evaluate tune       20 messages used while building
 npm run evaluate unseen     10 messages kept aside until the rules were finished
 npm run evaluate mixed      10 mixed Hindi and English messages
@@ -69,7 +69,7 @@ With a key set, `evaluate` also scores the full AI review and compares it with t
 
 ## Known limits
 
-- On first runs with the real Gemini, 5 of 33 open phrases were wrongly Confirmed (15%). The same AI with a plain "do not assume" prompt did it for 12 of 33. The causes are fixed, but other wordings can still get through. Details are in `docs/SUBMISSION.md`.
+- On first runs with the real Gemini, 5 of 33 open phrases were wrongly Confirmed (15%). The same AI with a plain "do not assume" prompt did it for 12 of 33. After the fixes, the same messages gave 0 of 36, but other wordings can still get through. Details are in `docs/SUBMISSION.md`.
 - Word lists miss unusual wording. In the first run on unseen messages, the word check found 86% of the stated points, below the 90% target.
 - Cruel wording can still fool the code if the AI is wrong at the same moment. In the last fresh batch of 25 attack sentences, 16 got through on the first run. They are fixed, but new ones will exist.
 - The strict rule means some real requests stay Unclear and cost one extra question. That is the intended trade.

@@ -181,6 +181,58 @@ test('"order food and pay" leaves how to pay open', () => {
   assert.ok(label('Customers should order food and pay.', ai(['pay', 'features'], ['order food', 'features'])).every(l => l.startsWith('unclear')));
 });
 
+test('booking or buying anything leaves the method open, not only the words in the list', () => {
+  for (const q of ['book a court', 'book trips', 'reserve a bike', 'buy sarees', 'purchase tickets']) for (const t of ['features', 'other', 'deliverable'])
+    assert.ok(!label(`Website for our club. Customers should ${q}. Launch by 20 February 2027.`, ai([q, t])).some(l => l.startsWith('confirmed') && l.includes(q)), q + ' ' + t);
+  assert.ok(label('Customers should book a court on WhatsApp.', ai(['book a court', 'features'])).includes('confirmed in: book a court'));
+  assert.ok(label('We need a website for my book shop.', ai(['website for my book shop', 'deliverable'])).includes('confirmed in: website for my book shop'));
+});
+
+test('a finish line must be checkable, and the message and the answer use the same rule', () => {
+  for (const q of ['done when the client is satisfied', 'done when I am happy with it', 'finished when it looks good', 'done when everything is ready', 'done when it works properly']) {
+    assert.ok(!label(`The website is ${q}.`, ai([q, 'done'])).some(l => l.startsWith('confirmed') && /when/.test(l)), q); assert.notEqual(R.checkAnswer('done', q), '', q);
+  }
+  for (const q of ['It is finished when orders reach my phone', 'Done when all three pages open on my phone']) { assert.ok(label(q + '.', ai([q, 'done']))[0].startsWith('confirmed'), q); assert.equal(R.checkAnswer('done', q), '', q); }
+});
+
+test('an answer that decides nothing is refused, and a real one is not', () => {
+  for (const id of ['content', 'look', 'domain', 'structure', 'care', 'budget', 'features', 'page_list', 'approval', 'done', 'deadline']) for (const a of ['We will see.', 'Let us discuss it.', 'I want to think about it.', 'Either is fine', 'We’ll confirm tomorrow', 'Dekhenge', 'Need some time']) assert.notEqual(R.checkAnswer(id, a, ['Home']), '', id + ' ' + a);
+  for (const [id, a] of [['domain', 'Both are with us'], ['approval', 'Asha will decide, two rounds of changes'], ['content', 'I will write the text'], ['structure', 'Separate pages'], ['care', 'None'], ['features', 'Show a list of pending orders'], ['deadline', 'First draft 5 January, live by 15 January']]) assert.equal(R.checkAnswer(id, a, ['Home']), '', a);
+  for (const a of ['First draft by 5 January', '15 January or 20 January']) assert.notEqual(R.checkAnswer('deadline', a), '', a);
+});
+
+test('one sentence can answer several questions, each with its own words', () => {
+  const qs = R.standing({ text: 'x', type: 'website', items: [], answers: {} }).questions, read = t => R.readReply(t, qs).map(r => r.key + ': ' + r.quote);
+  assert.deepEqual(read('I will write the text and approve two rounds of changes.'), ['content: I will write the text', 'approval: approve two rounds of changes']);
+  assert.deepEqual(read('Two rounds of changes and I will write the text.'), ['approval: Two rounds of changes', 'content: I will write the text']);
+  assert.deepEqual(read('We have a domain, budget ₹15,000 and use our logo colours.'), ['domain: We have a domain', 'budget: budget ₹15,000', 'look: use our logo colours']);
+  assert.deepEqual(read('I will write the text and you decide the look.'), ['content: I will write the text', 'look: you decide the look']);
+  assert.deepEqual(read('Done when it is live and orders reach my phone.'), ['done: Done when it is live and orders reach my phone']);
+});
+
+test('a draft date or an advance does not clash, and does not settle the deadline or the budget', () => {
+  const done = (t, marks, id) => R.standing({ text: t, type: 'website', items: R.review(t, ai(...marks)), answers: {} }).decisions.find(d => d.id === id).done;
+  const a = 'Website by 15 January 2027. First draft by 5 January 2027.', b = 'Budget ₹10,000 including ₹5,000 advance.';
+  assert.ok(!R.review(a, null).some(i => i.clash) && !R.review(b, null).some(i => i.clash));
+  assert.ok(done(a, [['15 January 2027', 'deadline'], ['5 January 2027', 'deadline']], 'deadline') && done(b, [['Budget ₹10,000', 'budget'], ['₹5,000', 'budget']], 'budget'));
+  assert.ok(!done('First draft by 5 January 2027.', [['5 January 2027', 'deadline']], 'deadline') && !done('My budget includes a deposit of ₹5,000.', [['₹5,000', 'budget']], 'budget'));
+  assert.ok(R.review('Launch on 10 January. Launch on 12 January.', null).filter(i => i.clash).length === 2);
+});
+
+test('what the client already has or brings is not shown as work', () => {
+  const as = (topic, quote) => R.standsAs({ topic, quote, side: 'in' });
+  assert.equal(as('domain', 'We already have a domain and hosting'), 'Client already has this'); assert.equal(as('domain', 'You set up the domain'), 'Included');
+  assert.equal(as('domain', 'We have a domain but you handle hosting'), 'Part client, part builder'); assert.equal(as('content', 'I’ll send the photos'), 'Client provides this');
+  assert.equal(as('domain', 'Client chose: You already have both'), 'Client already has this'); assert.equal(as('content', 'Client chose: The builder writes the text'), 'Included');
+});
+
+test('a date without a year is read as the next one, or the year is asked', () => {
+  const today = R.clock.today;
+  R.clock.today = new Date(2027, 0, 16); assert.equal(R.dateProblem('15 January'), 'year'); assert.equal(R.readAs('20 January'), '20 January 2027');
+  R.clock.today = new Date(2026, 11, 31); assert.equal(R.dateProblem('15 January'), ''); assert.equal(R.readAs('15 January'), '15 January 2027');
+  assert.equal(R.dateProblem('31 February'), 'nodate'); R.clock.today = today;
+});
+
 test('odd input never throws', () => {
   for (const t of ['', '   ', '!!!', '🍰🍰🍰', 'a'.repeat(4000), '((([[[', 'İİİ website İİ', '\n\n\n', '<script>alert(1)</script> website', '? . ? .', 'no no no not never']) {
     const type = R.detectType(t) || 'other';

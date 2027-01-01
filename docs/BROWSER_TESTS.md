@@ -1,6 +1,6 @@
 # Browser tests: 41 of 41 passed
 
-Written by `tests/browser/walkthrough.py` from a run on 01 January 2027, 06:49 UTC, in Chromium 159.0.8154.112.
+Written by `tests/browser/walkthrough.py` from a run on 01 January 2027, 08:05 UTC, in Chromium 159.0.8154.112.
 
 **What this does not show:** a small program stood in for Gemini, so these results say nothing about how well the real AI marks phrases. No person took part. See `USER_TEST.md` for that.
 

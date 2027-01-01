@@ -69,6 +69,31 @@ const DEADLINE_CUE = /\b(?:live|launch(?:ed)?|ready|finish(?:ed)?|deadline|due|d
 const METHOD = /\b(whatsapp|message|call(?:ing)?|phone|e-?mail|form|cart|checkout|upi|razorpay|stripe|paypal|gpay|payment link|link|calendar|otp|google|cash|instagram)\b/;
 const DELEGATED = /\b(?:you|u|aap|builder) (?:can )?(?:decide|choose|pick)\b|\b(?:up to|upto) (?:you|u)\b|\byour (?:choice|call)\b|\bwhatever you (?:think|feel|like|want)\b|\bas you (?:like|wish)\b|\baap dekh lo\b/;
 
+// "Done when I am happy" cannot be checked by two people.
+const SUBJECTIVE = /\b(?:good|nice|great|happy|satisf\w+|perfect(?:ly)?|pleased|content with|comfortable|impressed|feels?|love|likes? (?:it|the)|khush|pasand|professional|modern|works? (?:well|fine|properly|correctly)|(?:everything|it|all|site|website|work) (?:is|are) (?:done|complete|completed|finished|ready|ok|okay|fine))\b/;
+const subjective = q => SUBJECTIVE.test(q.replace(/^.*?\b(?:when|once)\b/, ''));
+// The client is still talking, or does not mind. Nothing is settled.
+const UNDECIDED = /\b(?:whatever|dunno|no clue|not yet|not (?:been )?decided|undecided|tbd|tbc|(?:still|is) pending|let me (?:ask|check|think|see|get)|(?:will|'ll) (?:tell|let|inform|update) you|get back to you|ask (?:my|him|her|them)|(?:we|i|you)(?:'ll| will| shall) (?:see|confirm|check|know)|discuss\w*|talk (?:about|it over|later|first|tomorrow)|let's talk|think(?:ing)?|consider\w*|decid(?:e|ing)|wonder\w*|need (?:some |more )?time|give me (?:some |a )?(?:time|day|week|moment)|(?:either|any|both|anything|all)(?: one| way| option| of them)? (?:(?:is|are) (?:also )?(?:fine|ok|okay|good)|works?|will do)|doesn't matter|no preference|open to (?:ideas|suggestions|anything|either)|at some point|dekhenge|dekhte|sochenge|sochna|soch ke|batata|bataunga|batayenge|pata nahi|baad me(?:in)?)\b/;
+
+// Another date or amount that is not the deadline or the budget, such as a first draft or an advance.
+const DRAFT = /\b(?:(?:first|initial|rough|sample) (?:draft|version|design|look|cut)|drafts?|mock-?ups?|wireframes?|prototype|demo|preview|beta|kick-?off|start(?:ing)?|begin|meeting|feedback|review)\b/;
+const SUPPLY = /\b(?:i|we)(?:'ll| will| can)? (?:send|give(?! (?:you|u) (?:till|until|time|a deadline))|provide|share|supply|pay)\b/;
+const PART = "(?:advance|deposit|up-?front|token|balance|instal+ments?|first payment|booking amount|(?:per|a|every|each) (?:month|year)|monthly|yearly|/ ?month)";
+function roleOf(text, span, topic) {
+  const t = clean(text), c = clauseAt(text, span.start);
+  if (topic === 'budget') {
+    const after = t.slice(span.end, c.sentence.end).match(new RegExp(`^ ?(?:as |in |is |for |will be )?(?:an? |the )?(?:${PART})\\b`));
+    const before = t.slice(c.sentence.start, span.start).match(new RegExp(`\\b${PART}(?: payment| amount)?(?: is| of|:)? ?$`));
+    return after ? { role: 'part', start: span.start, end: span.end + after[0].length } : before ? { role: 'part', start: c.sentence.start + before.index, end: span.end } : null;
+  }
+  if (topic !== 'deadline') return null;
+  const gap = /\s(?:and|aur|then|&)\s/g, left = t.slice(c.part.start, span.start), cut = [...left.matchAll(gap)].pop(), right = t.slice(span.end, c.part.end), stop = right.search(gap);
+  const from = c.part.start + (cut ? cut.index + cut[0].length : 0), words = t.slice(from, stop < 0 ? c.part.end : span.end + stop);
+  if (/\b(?:live|launch\w*|final|go online)\b/.test(words)) return null;
+  const m = words.match(DRAFT);
+  return m ? { role: 'milestone', start: Math.min(from + m.index, span.start), end: Math.max(from + m.index + m[0].length, span.end) } : SUPPLY.test(words) ? { role: 'milestone', start: span.start, end: span.end } : null;
+}
+
 const VAGUE = [
   ['deadline', /\b(?:asap|as soon as possible|urgent(?:ly)?|soon|quick(?:ly)?|fast(?!er)(?! (?:loading|website|site))|jaldi(?: se)?|early|no rush|no hurry|whenever|anytime|flexible (?:on|with|about) (?:the )?(?:time|timing|dates?|deadline))\b/g],
   ['budget', /\b(?:cheap|affordable|reasonable(?: price)?|low budget|tight budget|budget is (?:low|tight|flexible|limited|small|not (?:fixed|decided|final))|not too expensive)\b/g],
@@ -93,8 +118,8 @@ const MONEY = '(?:₹ ?|rs\\.? ?|inr ?|\\$ ?|usd ?)\\d[\\d,]*(?:\\.\\d+)?(?: ?(?
 
 // Features. "wide" means the word has more than one normal way to build it.
 export const FEATURES = [
-  ['order', `(?<!in )\\b(?:place |take |accept )?(?:online )?order(?:s|ing)?\\b(?: (?:cakes?|food|online|products?|items?|flowers|books|sweets|tiffins?|(?:on|via|through|by|from) (?:whatsapp|phone|message|call)))*`, true],
-  ['booking', `\\b(?:online )?book(?:ing)?s? (?:(?:a|an|the) )?(?:appointments?|tables?|rooms?|slots?|classes|class|tickets?|online|visits?|system|form|session)s?\\b(?: online)?|\\b(?:(?:(?:table|room|appointment|slot|class|ticket|online) )?bookings?|appointments?|reservations?)\\b`, true],
+  ['order', `(?<!in )\\b(?:place |take |accept )?(?:online )?order(?:s|ing)?\\b(?: (?:cakes?|food|online|products?|items?|flowers|books|sweets|tiffins?|(?:on|via|through|by|from) (?:whatsapp|phone|message|call)))*|\\b(?:buy|purchase)\\b(?: (?:our|my|the|their|a|an))?(?: (?!and\\b|or\\b|from\\b|on\\b)[a-z]+)?`, true],
+  ['booking', `\\b(?:book|reserve) (?:a|an|the|their|your) [a-z]+(?: online)?|^(?:book|reserve) [a-z]+$|(?<=\\b(?:to|should|can|could|will|people|customers|visitors|guests|users|they) )(?:book|reserve) [a-z]+|\\b(?:online )?book(?:ing)?s? (?:(?:a|an|the) )?(?:appointments?|tables?|rooms?|slots?|classes|class|tickets?|online|visits?|system|form|session)s?\\b(?: online)?|\\b(?:(?:(?:table|room|appointment|slot|class|ticket|online) )?bookings?|appointments?|reservations?)\\b`, true],
   ['payment', `\\b(?:secure )?(?:online )?payments?(?: (?:system|gateway|link|option))?\\b|^(?:and )?pay$|(?<=\\band )pay\\b(?! (?:by|via|through|with|using|on|online|\\S*\\d))|\\bpay (?:online|(?:by|via|through|with|using) \\w+|on the (?:site|website))\\b`, true],
   ['login', `\\b(?:log ?in|sign ?up|sign ?in|user accounts?|members? area)\\b`, true],
   ['form', `\\b(?:contact|enquiry|inquiry|feedback|admission|registration|quote) form\\b`],
@@ -163,6 +188,7 @@ const reasons = {
   question: 'Asked as a question', negative: 'Has a “not” that is not a plain refusal',
   correction: 'The next sentence may correct this', vague: 'Can mean different things to different people',
   choice: 'Names a choice, not a decision', mention: 'Mentioned. Is this what you are making?', plain: 'Mentioned, but not plainly asked for', pages: 'Separate pages, or sections of one page?', wide: 'There is more than one normal way to build this',
+  subjective: 'Two people could disagree on whether this is met', year: 'That day has passed this year. Which year is meant?',
   date: 'No exact date', nodate: 'That date does not exist', past: 'That date has passed', dayfirst: 'Could be read day first or month first', clash: 'Clashes with another phrase', ai: 'The AI was not sure the client firmly wants this',
   single: 'Passed the word check. Needs a second yes', missed: 'The AI did not mark this. Needs a second yes', lowered: 'You marked this as not firm', edited: 'You reworded this in the brief, so it is a builder’s note now',
 };
@@ -188,6 +214,7 @@ export function meaning(text, span, topic) {
   if (/\bbut (?!no |not (?!in\b|for\b)|without|customers|people|visitors|lekin)/.test(c.full.slice(Math.max(0, span.end - c.sentence.start))) && topic === 'features') return { reason: 'hedge', whole: c.sentence };
   if (/^-(?:free|less)\b/.test(clean(text.slice(span.end, span.end + 6)))) return { reason: 'negative' };
   if (NOT_YES.test(said) || /\b(?:against|hate|dislike|drop|scrap|skip|remove|forget|cancel|discuss|decide|leave) (?:it|that|this|them)\b/.test(c.full)) return { reason: 'hedge', whole: c };
+  if (topic === 'done' && subjective(q)) return { reason: 'subjective' };
   if (isVague(q)) return { reason: 'vague' };
   if (CHOICE.test(q) || (topic === 'features' && CHOICE.test(c.words))) return { reason: 'choice' };
   if (topic === 'deadline') {
@@ -242,9 +269,32 @@ export function dateProblem(text) {
     day = +m[0].match(/\d{1,2}(?!\d)/)[0]; year = +(m[0].match(/\b\d{4}\b/) || [0])[0];
   }
   if (year && year < 100) year += 2000;
-  const real = new Date(year || 2028, month - 1, day);
-  if (!month || real.getMonth() !== month - 1 || real.getDate() !== day) return 'nodate';
-  return year && real < new Date(clock.today.getFullYear(), clock.today.getMonth(), clock.today.getDate()) ? 'past' : '';
+  const isReal = y => { const d = new Date(y, month - 1, day); return month && d.getMonth() === month - 1 && d.getDate() === day && d; };
+  const now = new Date(clock.today.getFullYear(), clock.today.getMonth(), clock.today.getDate());
+  if (year) return !isReal(year) ? 'nodate' : isReal(year) < now ? 'past' : '';
+  // No year: take the next time that day comes round. If it passed this year and is over six months away, the year must be asked.
+  if (!isReal(2028)) return 'nodate';
+  const next = [0, 1].map(n => isReal(now.getFullYear() + n)).find(d => d && d >= now);
+  return !next || (next.getFullYear() > now.getFullYear() && next - now > 183 * 864e5) ? 'year' : '';
+}
+// "15 January" was read as the next 15 January. The page shows the year, so nobody has to guess.
+export function readAs(text) {
+  const m = clean(text).match(new RegExp(FIRM_DATE));
+  if (!m || /\d{4}|[/-]\d{2}\b/.test(m[0]) || dateProblem(text)) return '';
+  const month = MONTHS.indexOf(m[0].match(new RegExp(`\\b${MONTH}\\b`))[0].slice(0, 3)), day = +m[0].match(/\d{1,2}(?!\d)/)[0], now = clock.today;
+  const year = now.getFullYear() + (new Date(now.getFullYear(), month, day) < new Date(now.getFullYear(), now.getMonth(), now.getDate()) ? 1 : 0);
+  return `${day} ${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][month]} ${year}`;
+}
+// What a settled line means for the work: something to build, or something the client already has or will bring.
+export function standsAs({ quote, topic, side, role }) {
+  if (side === 'out') return 'Not included';
+  if (role) return role === 'part' ? 'Part of the payment, not the whole budget' : 'Another date, not the final deadline';
+  if (!['domain', 'content'].includes(topic)) return 'Included';
+  const t = clean(quote), chose = /^client chose:/.test(t), me = chose ? 'you' : '(?:i|we|he|she|they|my \\w+|our \\w+|main|mai|hum)';
+  const has = new RegExp(`\\b${me}(?:'ve)?(?: already)? (?:have|has|own|bought|got)\\b|\\balready (?:have|own|ready|there)|\\b(?:is|are) (?:already )?ready\\b|\\b(?:hamare|mere|humare) paas\\b`).test(t);
+  const brings = new RegExp(`\\b${me}\\b.*\\b(?:sends?|provide|give|share|supply|write|buy|arrange|handle|set up|prepare|make|take|bhej\\w*|likh\\w*)\\b`).test(t);
+  const builder = (chose ? /\bbuilder\b/ : /\b(?:you|aap)(?:'ll| will| can| should| must)? (?:\w+ )?(?:set up|handle|arrange|buy|do|write|provide|take|make|manage)\b/).test(t);
+  return builder ? (has || brings ? 'Part client, part builder' : 'Included') : has ? 'Client already has this' : brings ? 'Client provides this' : 'Included';
 }
 
 const featureName = q => (FEATURES.find(([, re]) => new RegExp(re).test(clean(q))) || [])[0];
@@ -253,18 +303,30 @@ const overlaps = (a, b) => a.start < b.end && b.start < a.end;
 // Finds phrases with word lists only.
 export function findPhrases(text) {
   const t = clean(text), found = [];
-  const add = (topic, name, start, end) => {
+  const WIDE = ['content', 'approval', 'care', 'domain'];          // these take a whole clause, so another point may stand inside it
+  const add = (topic, name, start, end, re) => {
     let span = trim(text, start, end);
     if (span.end - span.start < 2) return;
+    const inside = re && WIDE.includes(topic) ? found.filter(f => overlaps(f, span)) : [];
+    if (inside.length) {                                           // "I will write the text and approve two rounds": look on both sides of it
+      const first = Math.min(...inside.map(f => f.start)), last = Math.max(...inside.map(f => f.end));
+      for (const [a, b] of [[span.start, first], [last, span.end]]) {
+        const m = b > a && [...t.slice(a, b).matchAll(re)][0];
+        if (m) { const lead = m[0].match(/^[\s,]*(?:(?:and|aur|&|then)\s+)?/)[0].length, tail = m[0].match(/[\s,]*(?:\b(?:and|aur|then)|&)?\s*$/)[0].length; if (m[0].length - lead - tail > 2) add(topic, name, a + m.index + lead, a + m.index + m[0].length - tail); }
+      }
+      return;
+    }
+    const other = roleOf(text, span, topic);
+    if (other) span = { start: other.start, end: other.end };
     const m = meaning(text, span, topic);
     if (m.whole && span.end <= m.whole.end) span = { start: m.whole.start, end: m.whole.end };
-    if (!found.some(f => overlaps(f, span))) found.push({ ...span, topic, name, reason: m.reason, side: m.side });
+    if (!found.some(f => overlaps(f, span))) found.push({ ...span, topic, name, role: other?.role, reason: m.reason, side: m.side });
   };
   for (const f of FINDERS) {
     for (const m of t.matchAll(f.re)) {
       if (f.topic === 'budget' && !/\b(budget|spend|pay you|can pay|will pay|pay \d|max|under|up ?to|cost|quote|within)/.test(clauseAt(text, m.index).full)) continue;
       if (f.topic === 'deliverable' && found.some(x => x.topic === 'deliverable')) break;
-      add(f.topic, f.name, m.index, m.index + m[0].length);
+      add(f.topic, f.name, m.index, m.index + m[0].length, f.re);
     }
   }
   for (const s of sentences(text)) {                               // "same as we discussed"
@@ -307,7 +369,7 @@ export function review(text, ai, sent = text) {
       // where the code knows the phrase its own topic wins, and the lighter topics need the code's own full statement.
       const own = words.find(w => overlaps(w, span) && w.end - w.start >= (span.end - span.start) / 2);
       const topic = own && (own.topic === 'page_list' || a.topic !== 'deliverable') ? own.topic : a.topic;
-      if (own?.topic === 'page_list') span = { start: own.start, end: own.end };   // "Home and Contact pages": the names are one point, "pages" is another
+      if (own?.topic === 'page_list' || own?.role) span = { start: own.start, end: own.end };   // "Home and Contact pages": the names are one point, "pages" is another
       // "our company website": when only the longer wording fails, the code's own plain words for the thing being made are used.
       const what = a.topic === 'deliverable' && !meaning(text, span, topic).side && words.find(w => w.topic === 'deliverable' && w.side && w.start >= span.start && w.end <= span.end);
       const m = what ? { side: what.side } : own?.reason === 'pages' ? { reason: 'pages' } : meaning(text, span, !own && FULL_TOPICS.includes(topic) ? 'other' : topic);
@@ -317,11 +379,11 @@ export function review(text, ai, sent = text) {
       if (hit?.topic === 'page_list' && span.start >= hit.start && span.end <= hit.end) span = { start: hit.start, end: hit.end };
       if (items.some(i => overlaps(i, span))) continue;
       const want = { wanted: 'in', refused: 'out' }[a.stance];
-      const item = { ...span, topic, name: topic === 'features' ? featureName(text.slice(a.at.start, a.at.end)) : undefined };
+      const item = { ...span, topic, role: own?.role, name: topic === 'features' ? featureName(text.slice(a.at.start, a.at.end)) : undefined };
       const open = words.find(w => !w.side && overlaps(w, span));  // the code already found an open point in these words
       if (want && want === m.side && !open) Object.assign(item, { label: 'confirmed', side: want });
       else Object.assign(item, { label: 'unclear', reason: m.reason || open?.reason || 'ai' });
-      const other = (a.conflicts_with || []).find(q => { const o = locate(sent, q); return o && !overlaps(o, span); });
+      const other = (a.conflicts_with || []).find(q => { const o = locate(sent, q); return o && !overlaps(o, span) && !own?.role && !words.some(w => w.role && overlaps(w, o)); });
       if (hit || other) Object.assign(item, { label: 'unclear', side: undefined, reason: 'clash', clash: hit ? hit.clash : other });
       items.push(item);
     }
@@ -343,7 +405,7 @@ export function findClashes(items) {
   const clash = (a, b) => { for (const [x, y] of [[a, b], [b, a]]) Object.assign(x, { label: 'unclear', side: undefined, firm: undefined, reason: 'clash', clash: y.quote }); };
   const pairs = (list, test) => list.forEach((a, i) => list.slice(i + 1).forEach(b => test(a, b) && clash(a, b)));
   const norm = i => clean(i.quote).replace(/\b(by|before|on|budget|is|max|under|up to)\b|[^a-z0-9]/g, '');
-  const usable = i => !['hedge', 'condition', 'question'].includes(i.reason);
+  const usable = i => !i.role && !['hedge', 'condition', 'question'].includes(i.reason);
   pairs(items.filter(i => i.topic === 'deadline' && i.reason !== 'vague' && usable(i)), (a, b) => norm(a) !== norm(b));
   pairs(items.filter(i => i.topic === 'budget' && /\d/.test(i.quote) && usable(i)), (a, b) => norm(a) !== norm(b));
   pairs(items.filter(i => i.topic === 'features' && i.name), (a, b) => a.name === b.name && (a.side || a.firm) !== (b.side || b.firm));
@@ -407,8 +469,8 @@ export function standing({ text, type, items, answers }) {
 
   const questions = [];
   const decisions = list.map(d => {
-    const mine = items.filter(i => home(i) === d.id && i.topic !== 'deliverable');
-    const sure = mine.filter(firm), open = items.filter(i => home(i) === d.id && !firm(i) && (i.topic !== 'deliverable' || !['single', 'missed', 'mention', 'lowered', 'edited'].includes(i.reason)));
+    const mine = items.filter(i => home(i) === d.id && i.topic !== 'deliverable' && !i.role);   // a draft date or an advance settles nothing
+    const sure = mine.filter(firm), open = items.filter(i => home(i) === d.id && !i.role && !firm(i) && (i.topic !== 'deliverable' || !['single', 'missed', 'mention', 'lowered', 'edited'].includes(i.reason)));
     let partial = false, done;
     if (d.id === 'features' && type === 'website') {
       const keys = [...new Set(open.map(keyOf))].filter(k => !settled(answers[k]));
@@ -476,9 +538,13 @@ export function checkAnswer(id, answer, names = []) {
   if (DELEGATED.test(t)) return '';
   if (!/[a-z0-9]/.test(t)) return 'Write what the client said.';
   if (/\?/.test(t)) return 'That is a question, not an answer.';
-  if (/\b(?:whatever|dunno|no clue|not yet|not decided|still deciding|tbd|tbc|let me (?:ask|check|think|see)|(?:will|'ll) (?:tell|let) you|get back to you|ask (?:my|him|her|them))\b/.test(t)) return 'The client has not decided yet.';
+  if (UNDECIDED.test(id === 'approval' && hasRounds(t) ? t.replace(/\bdecide\b/, '') : t)) return 'The client has not decided yet. Ask them to choose, or to say “you decide”.';
   if (id === 'deadline') {
-    const problem = { date: 'That is not an exact date yet. Ask for a day and month, such as 15 January.', nodate: 'That date does not exist.', past: 'That date has already passed.', dayfirst: 'Is that day first or month first? Write it like 3 April.' }[dateProblem(t)];
+    const dates = [...t.matchAll(new RegExp(FIRM_DATE, 'g'))].map(m => ({ start: m.index, end: m.index + m[0].length }));
+    const final = dates.filter(d => !roleOf(answer, d, 'deadline'));
+    if (dates.length && !final.length) return 'That date is for a draft or another step. Ask when the finished work must be live.';
+    if (final.length > 1) return 'There are two dates in that answer. Ask which one is the deadline.';
+    const problem = { year: 'That day has passed this year. Write the year too.', date: 'That is not an exact date yet. Ask for a day and month, such as 15 January.', nodate: 'That date does not exist.', past: 'That date has already passed.', dayfirst: 'Is that day first or month first? Write it like 3 April.' }[dateProblem(final.length ? t.slice(final[0].start, final[0].end) : t)];
     if (problem) return problem;
     if (HEDGE.test(t) || TOGETHER.test(t) || NEGATIVE.test(t) || /\b(?:after|around|about)\b/.test(t)) return 'That is not a firm date yet. Ask for one exact day.';
     return '';
@@ -494,27 +560,47 @@ export function checkAnswer(id, answer, names = []) {
   if (id === 'page_list' && /^(?:more|extra|other|some) pages?/.test(t)) return 'Which pages? Write their names.';
   if (id === 'budget' && !/\d[\d,]{2,}|\d ?(?:k|lakhs?|thousand)\b|(?:₹|rs\.?|\$) ?\d|quote/.test(t)) return 'There is no amount in that answer. Write the amount, or that the client wants a quote.';
   if (id === 'look' && isVague(t) && !/logo|colou?r|like|\.(?:com|in)/.test(t)) return 'That can still mean many styles. Ask for an example or the logo colours.';
-  if (id === 'done' && /\b(?:good|nice|happy|satisfied|perfect)\b/.test(t)) return 'You could not both check that. Ask what must be working.';
+  if (['look', 'structure', 'domain', 'budget'].includes(id) && /\bor\b/.test(t) && !NEGATIVE.test(t)) return 'That names a choice. Ask which one.';
+  if (id === 'done' && subjective(t)) return 'You could not both check that. Ask what must be working.';
   return '';
 }
 
-// Splits a pasted reply into sentences and suggests which open question each one answers.
+// Splits a pasted reply into sentences and suggests which open questions each one answers.
+// "I will write the text and approve two rounds" answers two, so it becomes two rows with the client's words for each.
 export function readReply(reply, questions) {
   const has = k => questions.some(q => q.key === k);
-  return sentences(reply).map(s => {
-    const span = trim(reply, s.start, s.end), quote = reply.slice(span.start, span.end), t = clean(quote);
-    const keys = new Set();
-    if (/\bcare\b/.test(t) && has('care')) keys.add('care');
-    if (/\b(?:look|design|style)\b/.test(t) && has('look')) keys.add('look');
-    if (/\bpages?\b/.test(t) && !/\bseparate|sections|one page|single page/.test(t) && has('page_list') && !/\btext\b/.test(t)) keys.add('page_list');
-    for (const p of findPhrases(quote)) {
+  // "I will write the text and you decide the look" holds one answer and one "you decide".
+  const turn = /(?:,|\s+and|\s+but)+\s+(?=(?:you|u) (?:can )?(?:decide|choose|pick)\b)|(?<=\b(?:you|u) (?:can )?(?:decide|choose|pick)\b[^,.!?]{0,30})(?:,|\s+and|\s+but)+\s+(?=(?:i|we)\b)/g;
+  const parts = sentences(reply).flatMap(s => {
+    const out = []; let from = s.start;
+    for (const m of clean(reply.slice(s.start, s.end)).matchAll(turn)) { out.push({ start: from, end: s.start + m.index }); from = s.start + m.index + m[0].length; }
+    return [...out, { start: from, end: s.end }];
+  });
+  return parts.flatMap(s => {
+    const span = trim(reply, s.start, s.end), quote = reply.slice(span.start, span.end), t = clean(quote), marks = [];
+    const mark = (key, start, end, hint) => { if (has(key) && !marks.some(m => m.key === key)) marks.push({ key, start, end, hint }); };
+    const phrases = findPhrases(quote), done = phrases.find(p => p.topic === 'done');
+    for (const p of phrases) {
+      if (p.role || (done && p.start > done.start)) continue;      // in "done when orders reach my phone", orders are part of the test
       const k = p.topic === 'features' ? 'features:' + p.name : p.topic;
-      if (has(k)) keys.add(k); else if (PAGE_TOPICS.includes(p.name) && has('page_list')) keys.add('page_list'); else if (p.topic === 'look' && has('features')) keys.add('features');
+      mark(has(k) ? k : PAGE_TOPICS.includes(p.name) ? 'page_list' : p.topic === 'look' ? 'features' : k, p.start, p.end);
     }
-    if (!keys.size && METHOD.test(t)) { const q = questions.find(q => READINGS[q.key.split(':')[1]]); if (q) keys.add(q.key); }
-    if (keys.has('done')) { keys.clear(); keys.add('done'); }
-    const key = [...keys][0] || '';
-    return { quote, key };
+    for (const [key, re] of [['care', /\bcare\b/], ['look', /\b(?:look|design|style)\b/], ['page_list', /\bpages?\b/]]) {
+      const m = t.match(re);
+      if (m && !(done && m.index > done.start) && !(key === 'page_list' && /\bseparate|sections|one page|single page|\btext\b/.test(t))) mark(key, m.index, m.index + m[0].length, true);
+    }
+    if (!marks.length && METHOD.test(t)) { const q = questions.find(q => READINGS[q.key.split(':')[1]]); if (q) marks.push({ key: q.key, start: 0, end: t.length }); }
+    if (marks.length < 2) return [{ quote, key: marks[0]?.key || '' }];
+    marks.sort((a, b) => a.start - b.start);
+    const groups = [{ from: 0, marks: [marks[0]] }];
+    marks.slice(1).forEach((m, n) => {
+      const a = Math.max(...marks.slice(0, n + 1).map(x => x.end)), gap = m.start > a && [...t.slice(a, m.start).matchAll(/[,;]\s*(?:and |but |aur |then )?|\s+(?:and|but|aur|then|&)\s+/g)].pop();
+      if (gap) { groups.at(-1).to = a + gap.index; groups.push({ from: a + gap.index + gap[0].length, marks: [m] }); } else groups.at(-1).marks.push(m);
+    });
+    return groups.flatMap(g => {
+      const at = trim(quote, g.from, g.to ?? quote.length), sure = g.marks.filter(m => !m.hint);
+      return (sure.length ? sure : g.marks.slice(0, 1)).map(m => ({ quote: quote.slice(at.start, at.end), key: m.key }));
+    });
   });
 }
 
