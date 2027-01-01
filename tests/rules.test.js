@@ -141,6 +141,32 @@ test('clash finder: dates, budgets, page counts, and yes against no', () => {
   assert.equal(clashes('Budget ₹10,000. The max is ₹15,000.'), 2);
 });
 
+test('clashes are found whatever topic the AI gives, and however it cuts the phrases', () => {
+  const text = 'Website for our event company. Four pages: Home, About, Services, Gallery and Contact.', names = 'Home, About, Services, Gallery and Contact';
+  const want = ['unclear in: Website for our event company', 'unclear: Four pages', 'unclear: ' + names], topics = ['page_list', 'structure', 'features', 'other'];
+  for (const a of topics) for (const b of topics) assert.deepEqual(label(text, ai(['Four pages', a], [names, b])), want, a + ' ' + b);
+  assert.deepEqual(label(text, ai(['Four pages', 'page_list'], ...names.split(/, | and /).map(n => [n, 'page_list']))), want);
+  assert.ok(!label(text, ai(['Four pages: ' + names, 'page_list'])).some(l => l.startsWith('confirmed')));
+  for (const t of topics) assert.ok(!label('Website by 10 January. Launch on 12 January.', ai(['10 January', t], ['12 January', t])).some(l => /January/.test(l) && l.startsWith('confirmed')), t);
+});
+
+test('page names and the word "pages" stay two separate points, however the AI cuts them', () => {
+  const text = 'Bhai ek website bana do. Home, About aur Contact pages.';
+  for (const t of ['page_list', 'structure', 'features', 'deliverable', 'other']) for (const q of ['Home, About aur Contact pages', 'Contact pages']) {
+    const l = label(text, ai([q, t]));
+    assert.ok(l.includes('confirmed in: Home, About aur Contact') && l.includes('unclear: pages'), t + ' ' + l);
+  }
+  assert.ok(label('School website, sirf teen pages: Home, Admissions, Contact.', ai(['sirf teen pages: Home, Admissions, Contact', 'page_list'])).includes('confirmed in: Home, Admissions, Contact'));
+});
+
+test('a firm point cannot carry an open one along, whatever the AI marks', () => {
+  for (const t of ['deliverable', 'features', 'page_list', 'done', 'other']) {
+    assert.ok(!label('Website for our cafe. People should be able to book tables.', ai(['People should be able to book tables', t])).some(l => /^confirmed.*book/.test(l)), t);
+    const l = label('We want a school website with Home and Contact pages.', ai(['We want a school website with Home and Contact pages', t]));
+    assert.ok(l.includes('unclear: pages') && l.includes('confirmed in: Home and Contact'), t + ' ' + l);
+  }
+});
+
 test('odd input never throws', () => {
   for (const t of ['', '   ', '!!!', '🍰🍰🍰', 'a'.repeat(4000), '((([[[', 'İİİ website İİ', '\n\n\n', '<script>alert(1)</script> website', '? . ? .', 'no no no not never']) {
     const type = R.detectType(t) || 'other';

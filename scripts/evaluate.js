@@ -1,12 +1,13 @@
-// Runs the labelled messages and counts results. Usage: npm run evaluate [tune|unseen|mixed|all]
+// Runs the labelled messages and counts results. Usage: npm run evaluate [tune|unseen|mixed|fresh|all]
 import { writeFile } from 'node:fs/promises';
 import { review, standing, locate } from '../public/rules.js';
 import { messages } from '../tests/messages.js';
 import { mixed } from '../tests/mixed.js';
+import { fresh } from '../tests/fresh.js';
 import { markPhrases, callGemini } from '../api/review.js';
 
 const set = process.argv[2] || 'tune';
-const chosen = set === 'mixed' ? mixed : set === 'all' ? messages : set === 'unseen' ? messages.slice(20) : messages.slice(0, 20);
+const chosen = set === 'mixed' ? mixed : set === 'fresh' ? fresh : set === 'all' ? messages : set === 'unseen' ? messages.slice(20) : messages.slice(0, 20);
 const useAI = !!process.env.GEMINI_API_KEY;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const overlap = (a, b) => a && b && a.start < b.end && b.start < a.end;

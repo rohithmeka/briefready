@@ -199,9 +199,10 @@ export function meaning(text, span, topic) {
   return { side: 'in' };
 }
 
+const FULL_TOPICS = ['content', 'done', 'approval', 'care', 'domain'];
 // A plain request, or a bare line such as "- contact form" or "Black and gold".
 function plainlyAsked(c, q, topic) {
-  if (['content', 'done', 'approval', 'care', 'domain'].includes(topic)) return true;            // these finders already need a full statement
+  if (FULL_TOPICS.includes(topic)) return true;            // these finders already need a full statement
   const line = c.partWords.includes(q) ? c.partWords : c.words;
   const rest = line.replace(q, ' ').replace(new RegExp(`\\b(?:${PAGE}|${NUM}|separate|only|just|sirf|teen|do)\\b`, 'g'), ' ').replace(/\b(?:a|an|the|and|&|aur|also|or|pages?|for|our|my|hi|hello|hey|sir|dear team|colou?rs?|theme|features?|page names?|style)\b/g, ' ').replace(/[^a-z0-9]/g, '');
   if (!rest) return true;
@@ -289,18 +290,34 @@ export function review(text, ai, sent = text) {
   if (!ai) {
     items = words.map(w => w.side === 'in' || w.side === 'out' ? { ...w, label: 'unclear', reason: 'single', firm: w.side } : { ...w, label: 'unclear' });
   } else {
-    for (const a of ai) {
-      let span = locate(sent, a.quote);
-      if (!span) continue;                                       // 1. evidence check
-      const m = meaning(text, span, a.topic);                    // 2 and 3. AI stance and word check
+    words.forEach(w => { w.quote = text.slice(w.start, w.end); });
+    const plain = words.map(w => ({ ...w }));
+    findClashes(plain);
+    plain.forEach((p, n) => { words[n].clash = p.clash; });
+    // 1. Evidence check. A long phrase that holds several points is split, so a firm point cannot carry an open one along.
+    const marks = ai.flatMap(a => {
+      const at = locate(sent, a.quote), inside = at ? words.filter(w => w.start >= at.start && w.end <= at.end) : [];
+      return !at ? [] : inside.length > 1 ? inside.map(w => ({ ...a, at: w, topic: w.topic })) : [{ ...a, at }];
+    });
+    for (const a of marks) {
+      let span = { start: a.at.start, end: a.at.end };
+      // 2 and 3. AI stance and word check. The AI's topic never makes the check easier:
+      // where the code knows the phrase its own topic wins, and the lighter topics need the code's own full statement.
+      const own = words.find(w => overlaps(w, span) && w.end - w.start >= (span.end - span.start) / 2);
+      const topic = own && (own.topic === 'page_list' || a.topic !== 'deliverable') ? own.topic : a.topic;
+      if (own?.topic === 'page_list') span = { start: own.start, end: own.end };   // "Home and Contact pages": the names are one point, "pages" is another
+      const m = own?.reason === 'pages' ? { reason: 'pages' } : meaning(text, span, !own && FULL_TOPICS.includes(topic) ? 'other' : topic);
       if (m.whole && span.end <= m.whole.end && (m.reason || m.side === 'out')) span = { start: m.whole.start, end: m.whole.end };
+      const hit = words.find(w => w.clash && overlaps(w, span));  // the client's own words already disagree
+      if (hit?.topic === 'page_list' && span.start >= hit.start && span.end <= hit.end) span = { start: hit.start, end: hit.end };
       if (items.some(i => overlaps(i, span))) continue;
       const want = { wanted: 'in', refused: 'out' }[a.stance];
-      const item = { ...span, topic: a.topic, name: a.topic === 'features' ? featureName(a.quote) : undefined };
-      if (want && want === m.side) Object.assign(item, { label: 'confirmed', side: want });
-      else Object.assign(item, { label: 'unclear', reason: m.reason || 'ai' });
+      const item = { ...span, topic, name: topic === 'features' ? featureName(text.slice(a.at.start, a.at.end)) : undefined };
+      const open = words.find(w => !w.side && overlaps(w, span));  // the code already found an open point in these words
+      if (want && want === m.side && !open) Object.assign(item, { label: 'confirmed', side: want });
+      else Object.assign(item, { label: 'unclear', reason: m.reason || open?.reason || 'ai' });
       const other = (a.conflicts_with || []).find(q => { const o = locate(sent, q); return o && !overlaps(o, span); });
-      if (other) Object.assign(item, { label: 'unclear', side: undefined, reason: 'clash', clash: other });
+      if (hit || other) Object.assign(item, { label: 'unclear', side: undefined, reason: 'clash', clash: hit ? hit.clash : other });
       items.push(item);
     }
     for (const w of words) if (!items.some(i => overlaps(i, w))) items.push(w.side ? { ...w, label: 'unclear', reason: 'missed', firm: w.side } : { ...w, label: 'unclear' });
