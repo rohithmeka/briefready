@@ -1,6 +1,6 @@
 # Browser tests: 44 of 44 passed
 
-Written by `tests/browser/walkthrough.py` from a run on 01 January 2027, 10:05 UTC, in Chromium 159.0.8154.112.
+Written by `tests/browser/walkthrough.py` from a run on 01 January 2027, 10:16 UTC, in Chromium 159.0.8154.112.
 
 **What this does not show:** a small program stood in for Gemini, so these results say nothing about how well the real AI marks phrases. No person took part. See `USER_TEST.md` for that.
 
@@ -93,9 +93,9 @@ Written by `tests/browser/walkthrough.py` from a run on 01 January 2027, 10:05 U
 
 | # | What was done | What should happen | Result |
 |---|---|---|---|
-| 41 | Ask for no login, and for past orders | A conflict shows both sentences and the reason | Pass |
-| 42 | Record which side the client chose | The conflict is settled and both sentences stay in the brief with the answer | Pass |
-| 43 | Review a 10,300-character request for a worldwide system on a phone | 8 conflicts, no questions about logo or pages, and nothing wider than the screen | Pass |
+| 41 | Ask for no login, and for past orders | A possible conflict shows both sentences and the reason | Pass |
+| 42 | Record which side the client chose | The point is settled and both sentences stay in the brief with the answer | Pass |
+| 43 | Review a 10,300-character request for a worldwide system on a phone | 8 possible conflicts, no questions about logo or pages, and nothing wider than the screen | Pass |
 
 ## Whole run
 

@@ -362,6 +362,8 @@ const fights = s.conflicts.map(c => c.id).sort().join();
   assert.deepEqual(split, ['confirmed: website for our bakery']);
   const app = 'I want a simple website where users can track their daily expenses and manage their budgets.';
   assert.ok(R.review(app, ai(['users can track their daily expenses and manage their budgets', 'features'])).some(i => i.label === 'confirmed' && /^track their daily/.test(i.quote)));
+  // one amount, said twice in other words, is not two budgets
+  for (const [m, q, n] of [['Budget is Rs 20,000. We can spend Rs 20,000 on the website.', ['Budget is Rs 20,000', 'spend Rs 20,000 on the website'], 0], ['Investment: ₹10,000 Crore. We are preparing to invest ₹10,000 crore in a new technology platform.', ['Investment: ₹10,000 Crore', 'invest ₹10,000 crore in a new technology platform'], 0], ['Budget is 20k. The total budget is Rs 20,000.', ['Budget is 20k', 'total budget is Rs 20,000'], 0], ['Budget is Rs 20,000. The total budget is Rs 35,000.', ['Budget is Rs 20,000', 'total budget is Rs 35,000'], 2]]) assert.equal(R.review(m, ai(...q.map(x => [x, 'budget']))).filter(i => i.clash).length, n, m);
   // small jobs: a real conflict is found, and ordinary messages raise none
   assert.equal(R.conflicts('Website for my tiffin service. No login. Customers should see their past orders.')[0].id, 'login');
   assert.equal(R.conflicts('Website for my tiffin service. No login. Customers send their orders on WhatsApp. Maybe it should work offline.').length, 0);

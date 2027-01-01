@@ -58,7 +58,7 @@ A plain HTML, CSS and JavaScript page and one serverless function. The function 
 15. **The client's own questions are kept apart.** "How long would development take?" asks for a proposal. It is no longer read as a deadline. The brief lists these questions under "Proposal information requested", and says when the client gave no deadline or budget of their own.
 16. **The two builders differ on this client's words.** For an expense tracker they now differ on private or shared accounts, not on a cart or a chat button. The two readings of "done" are now about finished work, not about how files are handed over. Web apps get their own questions: which screens, who supplies the starting data, and browser or phone app. A test checks that the readings never mention something, such as payment, that the message does not.
 17. **Ideas and today's tools are not orders.** Rows under "Features I'm considering" stay open, and "we are currently using..." is read as background. Both were once read as firm.
-18. **Conflicts are shown, not hidden.** "No login" and "customers should see their past orders" cannot both hold in full. Nine such pairs are now found by words, even far apart in the message. Both sentences stay, the page says why they pull apart, and the client decides. The 50 test messages raise no false conflict.
+18. **Possible conflicts are shown, not hidden.** "No login" and "customers should see their past orders" pull against each other. Nine such pairs are found by words, even far apart in the message. Both sentences stay, the page says why they pull apart, and the client is asked how to settle it, for example with a code or a private link instead of an account. Some of these pairs can be solved by a good design and others cannot hold in full. The app cannot tell which, so it says "possible" and asks the user to check. The 50 test messages raise none.
 19. **Very large systems get other decisions.** For a request about many countries or thousands of partner systems, questions about logo, pages and domain are left out. The page says that an expert must check whether the system can be built, and it never says Ready. This keeps the promise of Round 1: drawings and the Ready mark are for websites, and now also for small web apps.
 
 ## 7. Testing
@@ -123,7 +123,7 @@ Each set ran for the first time below. All labels were written before any run. T
 - These are small sets with labels by the author of the rules. They are a prototype check, not proof of reliability.
 - The original first-run results are in `results/`, in the files ending `-first-run.md`. Seven messages tried by hand on the live site are in `docs/LIVE_CHECK.md`.
 
-**Not done yet:** a second person's labels, user tests with freelancers, and a try with a real screen reader. The phone checks used a phone-sized browser window, not a real phone.
+**Not done yet:** a second person's labels, user tests with freelancers, and a try with a real screen reader. The automatic phone checks used a phone-sized browser window. On 1 January Rohith also opened the live site on his own phone, and it worked.
 
 ## 8. Roadmap: the next three things
 1. **A link for the client.** They open it, see the two websites and tap the one they meant. Why: today the freelancer copies answers by hand, and could record one the client never gave. Needs: a small database and links that expire. Finished when: an answer in the brief comes from the client's own tap.

@@ -543,8 +543,8 @@ export function findPhrases(text) {
   return found.sort((a, b) => a.start - b.start);
 }
 
-// ---------- 5b. Conflicts: two things the client asks for that cannot both hold in full ----------
-// Each pair is found by words, in any two sentences of the message. Both sentences are kept, and the client decides.
+// ---------- 5b. Possible conflicts: two things the client asks for that pull against each other ----------
+// Some can be solved by a good design, others cannot hold in full. Code cannot tell which, so a person checks. Each pair is found by words, in any two sentences of the message. Both sentences are kept, and the client decides.
 export const CONFLICTS = [
   { id: 'central', title: 'No central control, and one stop for everything', why: 'A stop that reaches every part needs someone, or a shared rule, that can reach every part.', q: 'Who may order a stop, and what should a part do when the order cannot reach it?', a: 'A small agreed group can stop everything', b: 'Each part stops itself when it breaks a rule',
     x: /\b(?:no|not want|don't want|without)\b[^.]*\bcentral(?:i[sz]ed)?\b|\bdecentrali[sz]ed\b(?! identity)/, y: /\b(?:immediately|instantly|at once)\b[^.]*\b(?:stop\w*|halt|shut)|\bemergency stop|\bkill switch/ },
@@ -554,15 +554,15 @@ export const CONFLICTS = [
     x: /\b(?:revers(?:e|ed|ible|ibility)|roll(?:ed)? ?back|undo|return to its original state)\b/, y: /\bphysical (?:actions?|deliver\w+)|\balready (?:occurred|happened|been (?:delivered|shipped))|\birreversible\b|\bfinality\b/ },
   { id: 'record', title: 'Records that never change, and records that can be changed', why: 'A record that never changes cannot also be corrected or erased.', q: 'May a correction be added as a new entry while the old one stays, or must the old one go?', a: 'The old entry stays and a correction is added', b: 'The old entry is really removed',
     x: /\bimmutable\b|\b(?:records?|histor\w+|logs?)\b[^.]*\bnever be (?:modified|changed|edited|deleted|altered)/, y: /\beras(?:e|able|ure)\b|\bcorrected\b|\bcorrections? to\b|\bdelete (?:their|my|all) (?:data|information|account)/ },
-  { id: 'private', title: 'Complete privacy, and wide use of the information', why: 'Information that nobody may see cannot also be used or checked freely.', q: 'Who may see or use which information, and who gives permission?', a: 'Only totals and results are shared', b: 'Named people may see details, with permission',
+  { id: 'private', title: 'Complete privacy, and wide use of the information', why: 'Using information widely without showing it needs clear limits.', q: 'Who may see or use which information, and who gives permission?', a: 'Only totals and results are shared', b: 'Named people may see details, with permission',
     x: /\b(?:complete\w*|full|fully|total|absolute) (?:private|privacy|anonym\w+|confidential\w*)|\bno (?:organi[sz]ation|one|company|user)\b[^.]*\b(?:access|see|track)\b|\bwithout (?:compromising|revealing|exposing)[^.]*\b(?:privacy|personal|data|information)/, y: /\busing all (?:available )?(?:information|data)|\binvestigate\b|\bidentify (?:individuals?|people|users?|persons?)\b|\buniversally auditable/ },
   { id: 'learning', title: 'Keeps learning, and never surprises', why: 'If a system keeps changing itself, nobody can know all its later behaviour today.', q: 'May a change go live only after it is tested and approved, or may the system change alone within fixed limits?', a: 'Each change is tested and approved first', b: 'It changes alone within fixed limits',
     x: /\bcontinuous\w* (?:improve|learn\w*)|\b(?:learn|improve)\w* continuous\w*|\bself-learning|\bmodifies its own/, y: /\bpredictable\b|\b(?:no|never|without)\b[^.]*\b(?:unexpected|unintended|new vulnerabilit\w*|uncertainty)/ },
   { id: 'speed', title: 'An answer in milliseconds, and parts that are far away or offline', why: 'Signals between distant places take time, and a disconnected part cannot answer at all.', q: 'Which decisions need this speed, and may those be made locally with the information at hand?', a: 'Urgent decisions are made locally', b: 'The limit holds only while everything is connected',
     x: /\b(?:[1-9]\d?|100)[- ]?(?:milliseconds?|ms)\b/, y: /\bdifferent continents|\bdisconnect\w*|\boffline\b|\bpartition\w*|\b\d+ countries\b/ },
-  { id: 'approval', title: 'Acts on its own, and stays under control', why: 'Work cannot wait for approval and also go ahead without it.', q: 'Which actions may it take alone, and which need a person’s approval?', a: 'It acts alone within agreed limits', b: 'It suggests, and a person approves risky actions',
+  { id: 'approval', title: 'Acts on its own, and stays under control', why: 'Acting alone and staying under control need a clear line between them.', q: 'Which actions may it take alone, and which need a person’s approval?', a: 'It acts alone within agreed limits', b: 'It suggests, and a person approves risky actions',
     x: /\b(?:every|all|each|any)\b[^.]*\b(?:requires?|needs?) (?:\w+ )?approval|\bcompletely controllable|\bunder (?:\w+ )?(?:human|organi[sz]ational) control\b/, y: /\bautonomous\w*\b|\bwithout (?:any )?(?:human|manual)\b/ },
-  { id: 'login', title: 'No login, and personal pages', why: 'Without a login, the site cannot know whose information to show.', q: 'How should it recognise each person?', a: 'A private link or a code sent to each person', b: 'A simple login after all',
+  { id: 'login', title: 'No login, but personal pages', why: 'Without a login, the site needs another way to know whose information to show.', q: 'How should returning people show who they are, without an account?', a: 'By a code or a private link, without an account', b: 'By a simple login after all',
     x: /\b(?:no|without|(?:don't|do not) (?:want|need)(?: any| an?)?) (?:user )?(?:log ?-?ins?|sign ?-?ups?|accounts?|registration)\b|\b(?:log ?in|sign ?up|registration) (?:is )?not (?:needed|required)/, y: /\b(?:see|view|track|check|manage|edit|save) (?:their|his|her)(?: own| past| previous)? (?:orders?|order history|profiles?|bookings?|history|accounts?|dashboard|data|expenses|progress|results|marks)\b/ },
 ];
 let lastConflicts = { text: null };
@@ -674,13 +674,16 @@ const COLOURS = new RegExp(`\\b${COLOUR}\\b`, 'g');
 const share = (a, b, re) => { const x = clean(a).match(re) || [], y = clean(b).match(re) || []; return x.length && y.length ? x.some(w => y.includes(w)) : null; };
 const roundsIn = q => { const t = clean(q); if (/\bunlimited|no limit|any number\b/.test(t)) return 99; const m = t.match(new RegExp(`\\b(${NUM}) (?:rounds?|revisions?|changes)`)); return m ? +m[1] || WORDNUM[m[1]] : 0; };
 
+// "Budget is Rs 20,000" and "spend 20k on the website" name the same amount.
+const amounts = q => [...clean(q).replace(/(?<=\d),(?=\d)/g, '').matchAll(/(\d+(?:\.\d+)?) ?(k|thousand|lakhs?|crores?|cr|million|billion)?\b/g)].map(m => Math.round(m[1] * ({ k: 1e3, t: 1e3, l: 1e5, c: 1e7, m: 1e6, b: 1e9 }[m[2]?.[0]] || 1))).filter(n => n > 99).join('-');
+
 export function findClashes(items, text = '') {
   const clash = (a, b) => { for (const [x, y] of [[a, b], [b, a]]) Object.assign(x, { label: 'unclear', side: undefined, firm: undefined, reason: 'clash', clash: y.quote }); };
   const pairs = (list, test) => list.forEach((a, i) => list.slice(i + 1).forEach(b => test(a, b) && clash(a, b)));
   const norm = i => clean(i.quote).replace(/\b(by|before|within|in|take|takes|on|budget|investment|is|max|under|up to)\b|[^a-z0-9]/g, '');
   const usable = i => !i.role && !['hedge', 'condition', 'question'].includes(i.reason);
   pairs(items.filter(i => i.topic === 'deadline' && i.reason !== 'vague' && usable(i)), (a, b) => norm(a) !== norm(b));
-  pairs(items.filter(i => i.topic === 'budget' && /\d/.test(i.quote) && usable(i)), (a, b) => norm(a) !== norm(b));
+  pairs(items.filter(i => i.topic === 'budget' && /\d/.test(i.quote) && usable(i)), (a, b) => amounts(a.quote) !== amounts(b.quote));
   pairs(items.filter(i => i.topic === 'features' && i.name && i.name !== 'download'), (a, b) => a.name === b.name && (a.side || a.firm) !== (b.side || b.firm) && !(a.name === 'payment' && /\bcash\b/i.test(a.quote) !== /\bcash\b/i.test(b.quote)));
   // Two firm statements about the same decision that cannot both be true.
   const firm = topic => items.filter(i => i.topic === topic && !i.role && (i.side || i.firm)), sideOf = i => i.side || i.firm;

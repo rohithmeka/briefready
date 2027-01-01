@@ -118,14 +118,14 @@ async def main():
     group = 'Requests that pull against each other'
     await g.set_viewport_size({'width': 1280, 'height': 860}); await g.goto(SITE)
     await g.fill('#text', 'Website for my tiffin service. No login. Customers should see their past orders. Budget is Rs 20,000.'); await g.click('text=Continue'); await g.click(BASIC); await g.wait_for_selector('.state')
-    seen = await g.inner_text('#app'); check('1 conflict' in await state() and 'No login, and personal pages' in seen and 'Customers should see their past orders' in await g.inner_text('.conflicts'), 'Ask for no login, and for past orders', 'A conflict shows both sentences and the reason')
-    await g.click('#tab-questions'); await g.click('button:has-text("A private link or a code sent to each person")'); await g.click('#tab-brief')
-    check('conflict' not in await state() and 'A private link or a code sent to each person' in await g.inner_text('.brief'), 'Record which side the client chose', 'The conflict is settled and both sentences stay in the brief with the answer')
+    seen = await g.inner_text('#app'); check('1 possible conflict' in await state() and 'No login, but personal pages' in seen and 'Customers should see their past orders' in await g.inner_text('.conflicts'), 'Ask for no login, and for past orders', 'A possible conflict shows both sentences and the reason')
+    await g.click('#tab-questions'); await g.click('button:has-text("By a code or a private link, without an account")'); await g.click('#tab-brief')
+    check('conflict' not in await state() and 'By a code or a private link, without an account' in await g.inner_text('.brief'), 'Record which side the client chose', 'The point is settled and both sentences stay in the brief with the answer')
     await g.click('#restart'); await g.fill('#text', subprocess.run(['node', '--input-type=module', '-e', "import { PARADOX } from './tests/long.js'; process.stdout.write(PARADOX)"], cwd=ROOT, capture_output=True, text=True).stdout)
     await g.click('text=Continue'); await g.click(BASIC); await g.wait_for_selector('.state'); fits = []
     await g.set_viewport_size({'width': 375, 'height': 800})
     for v in ['review', 'questions', 'sites', 'brief']: await g.click('#tab-' + v); fits.append(await g.evaluate('document.documentElement.scrollWidth <= innerWidth'))
-    check('8 conflicts' in await state() and '0 of 7' in await state() and all(fits), 'Review a 10,300-character request for a worldwide system on a phone', '8 conflicts, no questions about logo or pages, and nothing wider than the screen')
+    check('8 possible conflicts' in await state() and '0 of 7' in await state() and all(fits), 'Review a 10,300-character request for a worldwide system on a phone', '8 possible conflicts, no questions about logo or pages, and nothing wider than the screen')
 
     group = 'Whole run'; check(not errors, 'Script errors on any page', 'None')
     await b.close(); return version

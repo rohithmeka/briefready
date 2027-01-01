@@ -65,4 +65,6 @@ Entered at about 3:33 PM IST on 1 January 2027, all with "Review with AI".
 | A numbered request for an expense tracker, with three questions to the builder | 6 Confirmed, 9 Requested, 1 Unclear. The three questions are kept apart. "Users can track their daily expenses" was Unclear although it was asked for. Changed afterwards |
 | A shortened copy, 7,326 characters, of a request for a worldwide system | 8 Confirmed, 24 Requested, 47 Unclear, 8 Conflicts. No "zero" or "unlimited" promise was Confirmed. Gemini left 41 clear phrases unmarked, so they wait for the user's own Confirm |
 
+The label "Conflict" in this table was renamed "Possible conflict" later that day.
+
 These seven messages show that the live AI works. They do not measure how often it is right.

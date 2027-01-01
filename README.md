@@ -72,7 +72,7 @@ With a key set, `evaluate` also scores the full AI review and compares it with t
 
 - On first runs with the real Gemini, 5 of 33 open phrases were wrongly Confirmed (15%). The same AI with a plain "do not assume" prompt did it for 12 of 33. After the fixes, the same messages gave 0 of 36, but other wordings can still get through. Details are in `docs/SUBMISSION.md`.
 - The 50 labelled test messages are short chat-style requests. None is a long list. Long requests, tried on 1 January, showed faults that the scores had not. They are fixed and kept as tests, but other formats may show more.
-- BriefReady is made for websites and small web apps. For a large system it still sorts the request, but it does not judge whether the budget and time are realistic, or plan the architecture. It finds nine known kinds of conflict, such as “no login” with “customers see their past orders”. Other contradictions can be missed.
+- BriefReady is made for websites and small web apps. For a large system it still sorts the request, but it does not judge whether the budget and time are realistic, or plan the architecture. It finds nine known kinds of possible conflict by words, such as “no login” with “customers see their past orders”. It cannot tell which of them a good design could solve, and others can be missed.
 - Word lists miss unusual wording. In the first run on unseen messages, the word check found 86% of the stated points, below the 90% target.
 - Cruel wording can still fool the code if the AI is wrong at the same moment. In the last fresh batch of 25 attack sentences, 16 got through on the first run. They are fixed, but new ones will exist.
 - The strict rule means some real requests stay Unclear and cost one extra question. That is the intended trade.
