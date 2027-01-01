@@ -33,5 +33,7 @@ test('a busy model falls through to the next one; the older JSON format is tried
 test('when Gemini fails or sends nonsense, the page gets a clear error', async () => {
   process.env.GEMINI_API_KEY = 'k';
   gemini([503]); assert.equal((await post({ text: 'a website' })).status, 502);
-  gemini(['not json']); assert.equal((await post({ text: 'a website' })).status, 502);
+  const logged = [], real = console.error; console.error = (...a) => logged.push(a.join(' '));
+  gemini(['secret client words']); const r = await post({ text: 'a website' }); console.error = real;
+  assert.equal(r.status, 502); assert.ok(!logged.join().includes('secret'));
 });

@@ -47,7 +47,7 @@ A plain HTML, CSS and JavaScript page and one serverless function. The function 
 
 ## 7. Testing
 - 25 automatic tests, all passing.
-- A 39-check walk through the site in a real browser: empty and junk input, 4,000 characters, passwords, double clicks, AI down, slow or sending nonsense, a 375-pixel phone screen, and keyboard only. All passing, using a stand-in for Gemini.
+- A 41-check walk through the site in a real browser: empty and junk input, 4,000 characters, passwords, double clicks, AI down, slow or sending nonsense, a 375-pixel phone screen, and keyboard only. All passing, using a stand-in for Gemini. The full log is in `docs/BROWSER_TESTS.md`.
 - 30 labelled messages and 10 mixed-language messages, labelled before any run. Word check only:
 
 | Set | Open phrases wrongly Confirmed | Firm points Confirmed | Stated points found |

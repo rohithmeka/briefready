@@ -47,6 +47,7 @@ If the AI is off or fails, the basic review runs in the browser. The word check 
 | `api/review.js` | The only server code. Calls Gemini, saves nothing |
 | `server.js` | Runs the site on your computer. Vercel does not use it |
 | `tests/` | Automatic tests, 30 labelled messages, 10 mixed Hindi and English messages, and 111 attack sentences |
+| `docs/BROWSER_TESTS.md` | The log of the last browser run, written by the test itself |
 | `docs/USER_TEST.md` | The sheet for testing with real people |
 | `scripts/evaluate.js` | Scores the labelled messages |
 
@@ -57,6 +58,8 @@ npm test                    25 automatic tests
 npm run evaluate tune       20 messages used while building
 npm run evaluate unseen     10 messages kept aside until the rules were finished
 npm run evaluate mixed      10 mixed Hindi and English messages
+python tests/browser/walkthrough.py            41 checks in a real browser (setup is at the top of the file)
+npm run check-live https://your-site.vercel.app    checks the published site with the real Gemini
 ```
 
 With a key set, `evaluate` also scores the full AI review and compares it with the same AI told only "do not assume". Results are saved in `results/`. First runs, before any fixes, are kept in the files ending `-first-run.md`.

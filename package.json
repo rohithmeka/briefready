@@ -8,6 +8,7 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
     "test": "node --test \"tests/*.test.js\"",
+    "check-live": "node scripts/check-live.js",
     "evaluate": "node --env-file-if-exists=.env scripts/evaluate.js"
   }
 }

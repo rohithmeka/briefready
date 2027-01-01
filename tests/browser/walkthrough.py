@@ -1,0 +1,133 @@
+"""Walks through the site in a real browser and writes docs/BROWSER_TESTS.md from what happened.
+Setup once:  pip install playwright && playwright install chromium
+Run:         python tests/browser/walkthrough.py
+It starts the site twice by itself: with a stand-in for Gemini (port 3100) and with no AI key (port 3101)."""
+import asyncio, os, pathlib, subprocess, sys, time, urllib.request
+from datetime import datetime, timezone
+from playwright.async_api import async_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+SITE, NOKEY, FAKE = 'http://localhost:3100/', 'http://localhost:3101/', 'http://localhost:4010/'
+AI, BASIC = 'button:has-text("Review with AI")', 'button:has-text("Basic review")'
+rows, errors, group = [], [], ''
+
+def check(passed, did, expected):
+    rows.append((group, did, expected, bool(passed))); print('PASS' if passed else 'FAIL', did, '->', expected)
+def fake(path): return urllib.request.urlopen(FAKE + path).read().decode()
+
+async def main():
+  global group
+  async with async_playwright() as p:
+    b = await p.chromium.launch(); version = b.version
+    cx = await b.new_context(viewport={'width': 1280, 'height': 860}, permissions=['clipboard-read', 'clipboard-write'])
+    g = await cx.new_page(); g.on('pageerror', lambda e: errors.append(str(e))); g.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+    state = lambda: g.inner_text('.state')
+    async def sample(name, button):
+      if await g.is_visible('#restart'): await g.click('#restart')
+      await g.click('text=' + name); await g.click('text=Continue'); await g.click(button); await g.wait_for_selector('.state')
+    async def answer(key, text): await g.fill(f'[id="a-{key}"]', text); await g.press(f'[id="a-{key}"]', 'Enter')
+    async def reply():
+      if not await g.is_visible('text=Use a sample reply'): await g.click('text=Paste the client’s whole reply')
+      await g.click('text=Use a sample reply'); await g.click('text=Match to questions'); await g.click('text=Save these answers')
+
+    group = 'Bad and unusual input'
+    await g.goto(SITE); await g.click('text=Continue')
+    check('Paste the client' in await g.inner_text('.error'), 'Press Continue with an empty box', 'A message says what to paste')
+    await g.fill('#text', 'asdf qwer zxcv'); await g.click('text=Continue')
+    check('does not look like' in await g.inner_text('.error'), 'Paste nonsense', 'A message says it is not a project request')
+    await g.click('text=Review it anyway'); await g.click(BASIC)
+    check('0 of 11' in await state(), 'Review the nonsense anyway', 'Nothing is settled, and the page does not break')
+    for v in ['questions', 'sites', 'brief']: await g.click('#tab-' + v)
+    check(not errors, 'Open every tab with no information', 'No blank page and no script error')
+    await g.click('#restart'); await g.fill('#text', ('We need a website with a gallery, maybe later. ' * 90)[:4000]); await g.click('text=Continue'); await g.click(BASIC)
+    for v in ['questions', 'sites', 'brief']: await g.click('#tab-' + v)
+    check('Brief: draft' in await g.inner_text('#app'), 'Review 4,000 characters and open every tab', 'All tabs open')
+    await g.click('#restart'); await g.fill('#text', 'Website for my shop <img src=x onerror="window.hacked=1">'); await g.click('text=Continue'); await g.click(BASIC)
+    check(not await g.evaluate('window.hacked'), 'Paste HTML with a script inside', 'It is shown as text and does not run')
+
+    group = 'Private details'
+    await g.click('#restart'); await g.fill('#text', 'Website for my shop. Call 9876543210. password: abc123'); await g.click('text=Continue')
+    check(await g.locator(AI).is_disabled() and await g.locator(BASIC).is_disabled(), 'Paste a message with a password', 'Both reviews are blocked until it is removed')
+    await g.click('text=Remove it from'); await g.fill('#hideword', 'shop'); await g.click('button:text-is("Hide")'); await g.click(AI); await g.wait_for_selector('.state')
+    seen = fake('seen'); check('9876543210' not in seen and 'abc123' not in seen and 'shop' not in seen, 'Remove the password, hide the word “shop”, and review', 'The AI never receives the phone number, password or hidden word')
+
+    group = 'Bakery example, from paste to Ready'
+    fake('mode/ok'); await sample('Bakery website', AI); t = await state()
+    check('3 confirmed' in t and '5 unclear' in t and '7 missing' in t, 'Review the bakery message', '3 confirmed, 5 unclear, 7 missing, as in the Round 1 plan')
+    check('payment gateway' not in await g.inner_text('#app'), 'The stand-in AI invents “secure payment gateway”', 'It appears nowhere')
+    await g.click('#tab-questions'); await g.click('text=Copy these five questions'); c = await g.evaluate('navigator.clipboard.readText()')
+    check('message you, pay on the website' in c and '5. ' in c and '6. ' not in c, 'Copy the questions', 'Five questions, most important first')
+    await answer('deadline', 'soon'); check('not an exact date' in await g.inner_text('.question .error'), 'Answer the deadline with “soon”', 'Refused, with the reason')
+    await answer('deadline', '31 February'); check('does not exist' in await g.inner_text('.question .error'), 'Answer with “31 February”', 'Refused: the date does not exist')
+    await reply(); check('Core settled' in await state() and '5 of 11' in await state(), 'Paste the first client reply', 'Core settled, 5 of 11')
+    await reply(); check('10 of 11' in await state() and 'Ready' not in await g.inner_text('.state strong'), 'Paste the second reply, which ends with “you decide”', '10 of 11, not ready')
+    await g.fill('#c-care', 'No care after launch'); await g.click('text=Save my choice'); check('10 of 11' in await state(), 'Write the builder’s choice', 'Still not ready')
+    await g.click('text=The client said OK'); check('Ready to build' in await state(), 'Record the client’s OK', 'Ready')
+    await g.click('#tab-sites'); check('Both builders would now deliver the same job' in await g.inner_text('#app'), 'Open Two builders', 'Both drawings match')
+    await g.click('#tab-brief'); await g.click('text=Copy the brief'); c = await g.evaluate('navigator.clipboard.readText()')
+    check('PROJECT BRIEF (ready)' in c and 'Client, by WhatsApp' in c and 'To be confirmed' not in c, 'Copy the brief', 'Every line has its source')
+
+    group = 'Editing'
+    e = g.locator('textarea[data-edit]').first; await e.fill('Website with secure online payment'); await e.blur()
+    check('Builder’s note' in await g.inner_text('.brief'), 'Reword a confirmed line', 'It becomes a builder’s note')
+    await g.click('text=Put the client’s words back'); check('Put the client' not in await g.inner_text('.brief'), 'Put the client’s words back', 'The line is Confirmed again')
+    e = g.locator('textarea[data-edit]').nth(1); await e.fill('Home and shop'); await e.blur()
+    check('Ready' not in await g.inner_text('.state strong'), 'Reword the page list after Ready', 'The brief is no longer ready')
+
+    group = 'When the AI has problems'
+    for mode, falls in [('down', True), ('junk', True), ('old', False), ('slow', False)]:
+      fake('mode/' + mode); await g.click('#restart'); await g.click('text=Bakery website'); await g.click('text=Continue'); await g.dblclick(AI); await g.wait_for_selector('.state')
+      name = {'down': 'The AI is down', 'junk': 'The AI sends nonsense', 'old': 'The AI refuses the newer request format', 'slow': 'The AI takes 3 seconds'}[mode]
+      check(('did not answer' in await g.inner_text('#app')) == falls, name + ', and the button is double-clicked', 'A basic review opens and says why' if falls else 'The full review opens')
+    fake('mode/ok'); n = await cx.new_page(); n.on('pageerror', lambda e: errors.append(str(e))); await n.goto(NOKEY); await n.click('text=Bakery website'); await n.click('text=Continue'); await n.wait_for_selector('text=AI review is not available')
+    check(await n.locator(AI).is_disabled(), 'Open a site with no AI key', 'AI review is off and the page says so')
+    await n.click(BASIC); await n.click('button:has-text("Confirm")'); check('1 confirmed' in await n.inner_text('.state'), 'Use the basic review there and confirm a phrase', 'It works without any AI')
+
+    group = 'One vague line'
+    await sample('One vague line', BASIC); await g.click('#tab-questions')
+    while await g.locator('.question button.opt').count(): await g.locator('.question button.opt').first.click()
+    check('Ready' not in await g.inner_text('.state strong'), 'Only click the offered readings', 'Never reaches Ready')
+    for k, v in {'features': 'Contact form and map', 'page_list': 'Home, about and contact', 'deadline': '15 January', 'approval': 'I approve, two rounds', 'budget': '₹9,000'}.items():
+      if await g.locator(f'[id="a-{k}"]').count(): await answer(k, v)
+    if await g.locator('text=Show all').count(): await g.click('text=Show all')
+    while await g.locator('.question button.opt').count(): await g.locator('.question button.opt').first.click()
+    check('Ready to build' in await state(), 'Give real answers', 'Reaches Ready')
+
+    group = 'Suggestions to leave out'
+    await sample('Bakery website', AI); await g.click('#tab-questions'); await g.click('text=Show all')
+    for k in ['care', 'approval', 'budget']: await g.locator(f'.question:has([id="a-{k}"]) >> text=Not needed for this job').click()
+    await g.click('text=Copy these questions'); check('leave it out of this job' in await g.evaluate('navigator.clipboard.readText()'), 'Mark three decisions “Not needed” and copy', 'The client is asked to agree')
+    check('0 of 11' in await state(), 'Before the client agrees', 'Nothing is settled')
+    await g.click('text=OK to all 3'); check('3 of 11' in await state(), 'Record one OK for all three', '3 of 11')
+    await answer('page_list', 'Those three and a gallery'); await g.click('#tab-sites'); check('Gallery' in await g.locator('.sites').inner_html(), 'Name an extra page in an answer', 'It appears in both drawings')
+
+    group = 'Projects that are not websites'
+    await sample('Gym logo', BASIC); check(await g.locator('#tab-sites').count() == 0 and 'of 5 decisions' in await state(), 'Review the gym logo', 'Five questions, no drawings')
+
+    group = 'Phone and keyboard'
+    m = await b.new_page(viewport={'width': 375, 'height': 740}); await m.goto(SITE); await m.click('text=Bakery website'); await m.click('text=Continue'); await m.click(BASIC)
+    for v, name in [('review', 'Review'), ('questions', 'Questions'), ('sites', 'Two builders'), ('brief', 'Brief')]:
+      await m.click('#tab-' + v); check(await m.evaluate('document.documentElement.scrollWidth') <= 375, f'{name} on a 375-pixel screen', 'No sideways scrolling')
+    k = await b.new_page(); await k.goto(SITE)
+    async def tab_to(text):
+      for _ in range(80):
+        await k.keyboard.press('Tab')
+        if text in await k.evaluate('document.activeElement.innerText || ""'): await k.keyboard.press('Enter'); return True
+    done = [await tab_to(t) for t in ['Bakery website', 'Continue', 'Basic review', 'Confirm']]
+    check(all(done) and '1 confirmed' in await k.inner_text('.state'), 'Paste to first Confirm with the keyboard only', 'Every step can be reached')
+    group = 'Whole run'; check(not errors, 'Script errors on any page', 'None')
+    await b.close(); return version
+
+def start(*args, **env): return subprocess.Popen(['node', *args], cwd=ROOT, env={**os.environ, **env}, stdout=subprocess.DEVNULL)
+if __name__ == '__main__':
+    runs = [start('tests/browser/fake-gemini.js'), start('server.js', PORT='3100', GEMINI_API_KEY='test', GEMINI_URL=FAKE[:-1]), start('server.js', PORT='3101', GEMINI_API_KEY='')]
+    try: time.sleep(1.5); version = asyncio.run(main())
+    finally: [r.kill() for r in runs]
+    good = sum(r[3] for r in rows); out = [f'# Browser tests: {good} of {len(rows)} passed', '', f'Written by `tests/browser/walkthrough.py` from a run on {datetime.now(timezone.utc):%d %B %Y, %H:%M} UTC, in Chromium {version}.', '',
+      '**What this does not show:** a small program stood in for Gemini, so these results say nothing about how well the real AI marks phrases. No person took part. See `USER_TEST.md` for that.']
+    last = ''
+    for i, (grp, did, want, passed) in enumerate(rows, 1):
+        if grp != last: out += ['', f'## {grp}', '', '| # | What was done | What should happen | Result |', '|---|---|---|---|']; last = grp
+        out.append(f'| {i} | {did} | {want} | {"Pass" if passed else "**FAIL**"} |')
+    (ROOT / 'docs/BROWSER_TESTS.md').write_text('\n'.join(out) + '\n', encoding='utf-8')
+    print(f'{good} of {len(rows)} passed'); sys.exit(good != len(rows))

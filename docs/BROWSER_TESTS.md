@@ -1,0 +1,96 @@
+# Browser tests: 41 of 41 passed
+
+Written by `tests/browser/walkthrough.py` from a run on 01 January 2027, 05:48 UTC, in Chromium 159.0.8154.112.
+
+**What this does not show:** a small program stood in for Gemini, so these results say nothing about how well the real AI marks phrases. No person took part. See `USER_TEST.md` for that.
+
+## Bad and unusual input
+
+| # | What was done | What should happen | Result |
+|---|---|---|---|
+| 1 | Press Continue with an empty box | A message says what to paste | Pass |
+| 2 | Paste nonsense | A message says it is not a project request | Pass |
+| 3 | Review the nonsense anyway | Nothing is settled, and the page does not break | Pass |
+| 4 | Open every tab with no information | No blank page and no script error | Pass |
+| 5 | Review 4,000 characters and open every tab | All tabs open | Pass |
+| 6 | Paste HTML with a script inside | It is shown as text and does not run | Pass |
+
+## Private details
+
+| # | What was done | What should happen | Result |
+|---|---|---|---|
+| 7 | Paste a message with a password | Both reviews are blocked until it is removed | Pass |
+| 8 | Remove the password, hide the word “shop”, and review | The AI never receives the phone number, password or hidden word | Pass |
+
+## Bakery example, from paste to Ready
+
+| # | What was done | What should happen | Result |
+|---|---|---|---|
+| 9 | Review the bakery message | 3 confirmed, 5 unclear, 7 missing, as in the Round 1 plan | Pass |
+| 10 | The stand-in AI invents “secure payment gateway” | It appears nowhere | Pass |
+| 11 | Copy the questions | Five questions, most important first | Pass |
+| 12 | Answer the deadline with “soon” | Refused, with the reason | Pass |
+| 13 | Answer with “31 February” | Refused: the date does not exist | Pass |
+| 14 | Paste the first client reply | Core settled, 5 of 11 | Pass |
+| 15 | Paste the second reply, which ends with “you decide” | 10 of 11, not ready | Pass |
+| 16 | Write the builder’s choice | Still not ready | Pass |
+| 17 | Record the client’s OK | Ready | Pass |
+| 18 | Open Two builders | Both drawings match | Pass |
+| 19 | Copy the brief | Every line has its source | Pass |
+
+## Editing
+
+| # | What was done | What should happen | Result |
+|---|---|---|---|
+| 20 | Reword a confirmed line | It becomes a builder’s note | Pass |
+| 21 | Put the client’s words back | The line is Confirmed again | Pass |
+| 22 | Reword the page list after Ready | The brief is no longer ready | Pass |
+
+## When the AI has problems
+
+| # | What was done | What should happen | Result |
+|---|---|---|---|
+| 23 | The AI is down, and the button is double-clicked | A basic review opens and says why | Pass |
+| 24 | The AI sends nonsense, and the button is double-clicked | A basic review opens and says why | Pass |
+| 25 | The AI refuses the newer request format, and the button is double-clicked | The full review opens | Pass |
+| 26 | The AI takes 3 seconds, and the button is double-clicked | The full review opens | Pass |
+| 27 | Open a site with no AI key | AI review is off and the page says so | Pass |
+| 28 | Use the basic review there and confirm a phrase | It works without any AI | Pass |
+
+## One vague line
+
+| # | What was done | What should happen | Result |
+|---|---|---|---|
+| 29 | Only click the offered readings | Never reaches Ready | Pass |
+| 30 | Give real answers | Reaches Ready | Pass |
+
+## Suggestions to leave out
+
+| # | What was done | What should happen | Result |
+|---|---|---|---|
+| 31 | Mark three decisions “Not needed” and copy | The client is asked to agree | Pass |
+| 32 | Before the client agrees | Nothing is settled | Pass |
+| 33 | Record one OK for all three | 3 of 11 | Pass |
+| 34 | Name an extra page in an answer | It appears in both drawings | Pass |
+
+## Projects that are not websites
+
+| # | What was done | What should happen | Result |
+|---|---|---|---|
+| 35 | Review the gym logo | Five questions, no drawings | Pass |
+
+## Phone and keyboard
+
+| # | What was done | What should happen | Result |
+|---|---|---|---|
+| 36 | Review on a 375-pixel screen | No sideways scrolling | Pass |
+| 37 | Questions on a 375-pixel screen | No sideways scrolling | Pass |
+| 38 | Two builders on a 375-pixel screen | No sideways scrolling | Pass |
+| 39 | Brief on a 375-pixel screen | No sideways scrolling | Pass |
+| 40 | Paste to first Confirm with the keyboard only | Every step can be reached | Pass |
+
+## Whole run
+
+| # | What was done | What should happen | Result |
+|---|---|---|---|
+| 41 | Script errors on any page | None | Pass |

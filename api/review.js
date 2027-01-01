@@ -70,7 +70,8 @@ export async function POST(request) {
   try { text = (await request.json()).text; } catch { return json({ error: 'Send JSON with a text field.' }, 400); }
   if (typeof text !== 'string' || !text.trim() || text.length > MAX) return json({ error: `Send between 1 and ${MAX} characters.` }, 400);
   try { return json(await markPhrases(text)); } catch (e) {
-    console.error('Review failed:', e.message);    // never log the client's message
+    // Never log the client's message. A JSON error can quote it, so only its name is logged.
+    console.error('Review failed:', e.message.startsWith('Gemini answered') ? e.message : e.name);
     return json({ error: 'The AI did not answer.' }, 502);
   }
 }
