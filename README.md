@@ -62,7 +62,8 @@ npm run evaluate tune       20 messages used while building
 npm run evaluate unseen     10 messages kept aside until the rules were finished
 npm run evaluate mixed      10 mixed Hindi and English messages
 npm run evaluate fresh      10 messages written after the first fix
-python tests/browser/walkthrough.py            54 checks in a real browser (setup is at the top of the file)
+python tests/browser/walkthrough.py            55 checks in a real browser (setup is at the top of the file)
+python tests/browser/random_clicks.py          6,800 random clicks and wrong inputs
 npm run check-live https://your-site.vercel.app    checks the published site with the real Gemini
 ```
 

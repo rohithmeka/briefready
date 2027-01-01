@@ -105,6 +105,10 @@ async def main():
     group = 'Projects that are not websites'
     await sample('Gym logo', BASIC); check(await g.locator('#tab-sites').count() == 0 and 'of 5 decisions' in await state(), 'Review the gym logo', 'Five questions, no drawings')
 
+    broke = len(errors); await g.route('**/api/review', lambda r: r.fulfill(json={'items': [{'quote': q, 'topic': t, 'stance': s} for q, t, s in [('logo for my gym', 'deliverable', 'wanted'), ('by 20 January', 'deadline', 'wanted'), ('Black and gold', 'look', 'wanted'), ('Something bold', 'look', 'unsure')]]}) if r.request.method == 'POST' else r.continue_())
+    await sample('Gym logo', AI); await g.click('#tab-questions'); await g.click('#tab-brief'); await g.wait_for_timeout(200)
+    check(len(errors) == broke and 'Something bold' in await g.inner_text('.brief') and await g.locator('#tab-brief[aria-current]').count() == 1, 'Review the gym logo with the AI and open every tab', 'Every tab opens, and “Something bold” is listed as open'); await g.unroute('**/api/review')
+
     group = 'Phone and keyboard'
     m = await b.new_page(viewport={'width': 375, 'height': 740}); await m.goto(SITE); await m.click('text=Bakery website'); await m.click(GO); await m.click(BASIC)
     for v, name in [('review', 'Review'), ('questions', 'Questions'), ('sites', 'Two builders'), ('brief', 'Brief')]:

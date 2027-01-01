@@ -1,6 +1,6 @@
-# Browser tests: 54 of 54 passed
+# Browser tests: 55 of 55 passed
 
-Written by `tests/browser/walkthrough.py` from a run on 01 January 2027, 10:32 UTC, in Chromium 159.0.8154.112.
+Written by `tests/browser/walkthrough.py` from a run on 01 January 2027, 10:41 UTC, in Chromium 159.0.8154.112.
 
 **What this does not show:** a small program stood in for Gemini, so these results say nothing about how well the real AI marks phrases. No person took part. See `USER_TEST.md` for that.
 
@@ -78,42 +78,43 @@ Written by `tests/browser/walkthrough.py` from a run on 01 January 2027, 10:32 U
 | # | What was done | What should happen | Result |
 |---|---|---|---|
 | 35 | Review the gym logo | Five questions, no drawings | Pass |
+| 36 | Review the gym logo with the AI and open every tab | Every tab opens, and “Something bold” is listed as open | Pass |
 
 ## Phone and keyboard
 
 | # | What was done | What should happen | Result |
 |---|---|---|---|
-| 36 | Review on a 375-pixel screen | No sideways scrolling | Pass |
-| 37 | Questions on a 375-pixel screen | No sideways scrolling | Pass |
-| 38 | Two builders on a 375-pixel screen | No sideways scrolling | Pass |
-| 39 | Brief on a 375-pixel screen | No sideways scrolling | Pass |
-| 40 | Paste to first Confirm with the keyboard only | Every step can be reached | Pass |
+| 37 | Review on a 375-pixel screen | No sideways scrolling | Pass |
+| 38 | Questions on a 375-pixel screen | No sideways scrolling | Pass |
+| 39 | Two builders on a 375-pixel screen | No sideways scrolling | Pass |
+| 40 | Brief on a 375-pixel screen | No sideways scrolling | Pass |
+| 41 | Paste to first Confirm with the keyboard only | Every step can be reached | Pass |
 
 ## Requests that pull against each other
 
 | # | What was done | What should happen | Result |
 |---|---|---|---|
-| 41 | Ask for no login, and for past orders | A possible conflict shows both sentences and the reason | Pass |
-| 42 | Record which side the client chose | The point is settled and both sentences stay in the brief with the answer | Pass |
-| 43 | Review a 10,300-character request for a worldwide system on a phone | 8 possible conflicts, no questions about logo or pages, and nothing wider than the screen | Pass |
+| 42 | Ask for no login, and for past orders | A possible conflict shows both sentences and the reason | Pass |
+| 43 | Record which side the client chose | The point is settled and both sentences stay in the brief with the answer | Pass |
+| 44 | Review a 10,300-character request for a worldwide system on a phone | 8 possible conflicts, no questions about logo or pages, and nothing wider than the screen | Pass |
 
 ## Finding the way without help
 
 | # | What was done | What should happen | Result |
 |---|---|---|---|
-| 44 | Open the site for the first time | Five numbered steps, and examples to try | Pass |
-| 45 | Click the phrase “ASAP” in the message | Its point opens, with the question to ask | Pass |
-| 46 | Press Answer beside it | The same question opens, ready for the answer | Pass |
-| 47 | Click the count “7 missing” | The missing points open | Pass |
-| 48 | Press only the “What to do now” button | It leads to “Ask the client” | Pass |
-| 49 | Press only the “What to do now” button | It leads to “Get the brief” | Pass |
-| 50 | Click “More pages…” | It asks which pages, and settles nothing | Pass |
-| 51 | Look at “Open in WhatsApp” | It holds the questions. The user picks the chat and sends them | Pass |
-| 52 | Basic review of a long list | Nothing is Confirmed yet | Pass |
-| 53 | Read them all and press Confirm all | Only those points are Confirmed, and the open ones stay open | Pass |
+| 45 | Open the site for the first time | Five numbered steps, and examples to try | Pass |
+| 46 | Click the phrase “ASAP” in the message | Its point opens, with the question to ask | Pass |
+| 47 | Press Answer beside it | The same question opens, ready for the answer | Pass |
+| 48 | Click the count “7 missing” | The missing points open | Pass |
+| 49 | Press only the “What to do now” button | It leads to “Ask the client” | Pass |
+| 50 | Press only the “What to do now” button | It leads to “Get the brief” | Pass |
+| 51 | Click “More pages…” | It asks which pages, and settles nothing | Pass |
+| 52 | Look at “Open in WhatsApp” | It holds the questions. The user picks the chat and sends them | Pass |
+| 53 | Basic review of a long list | Nothing is Confirmed yet | Pass |
+| 54 | Read them all and press Confirm all | Only those points are Confirmed, and the open ones stay open | Pass |
 
 ## Whole run
 
 | # | What was done | What should happen | Result |
 |---|---|---|---|
-| 54 | Script errors on any page | None | Pass |
+| 55 | Script errors on any page | None | Pass |

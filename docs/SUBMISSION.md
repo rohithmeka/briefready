@@ -66,9 +66,10 @@ Nothing is saved, on purpose. Client messages can hold private details, so there
 
 ## 7. Testing
 - 54 automatic tests, all passing.
-- A 54-check walk through the site in a real browser: empty and junk input, 12,000 characters, passwords, double clicks, AI down, slow or sending nonsense, a 375-pixel phone screen, keyboard only, and finding the way by pressing only the next button. All passing, using a stand-in for Gemini. The full log is in `docs/BROWSER_TESTS.md`.
+- A 55-check walk through the site in a real browser: empty and junk input, 12,000 characters, passwords, double clicks, AI down, slow or sending nonsense, a 375-pixel phone screen, keyboard only, and finding the way by pressing only the next button. All passing, using a stand-in for Gemini. The full log is in `docs/BROWSER_TESTS.md`.
 - Three requests that are not websites (a logo, a video and a poster) get the basic review: five questions, no drawings and never Ready.
 - Every trap on page 10 of the Round 1 plan gives the promised result, even when a stand-in AI wrongly calls everything wanted. Checking this on 1 January found one fault: the order "confirm everything" could itself be labelled Confirmed. It is fixed.
+- 6,800 random clicks and wrong inputs in 40 sessions, every answer box filled with junk twice, and the whole journey twice in a row: no script error, no blank screen, and Ready both times. The first run of this test, on 1 January, found a real crash: after an AI review of the gym logo, the brief did not open. It is fixed and has its own check.
 - Accessibility: the automatic checker axe-core 4.14.1 ran on 40 screens, desktop and 375-pixel phone, against the WCAG 2.1 A and AA rules. It found missing or misplaced headings, and boxes that the keyboard could not scroll. These are fixed, and the last run found no faults. An automatic checker cannot find everything.
 - 30 labelled messages and 10 mixed-language messages, labelled before any run. Word check only:
 

@@ -267,7 +267,7 @@ function briefView(st) {
 }
 
 const fromClient = i => /^Client/.test(R.standsAs(i));             // not work for the builder
-const low = t => /^Google/.test(t) ? t : t[0].toLowerCase() + t.slice(1);
+const low = t => !t || /^Google/.test(t) ? t : t[0].toLowerCase() + t.slice(1);
 function checklist(st) {
   const sure = S.items.filter(i => i.label === 'confirmed' && i.side === 'in' && ['page_list', 'features', 'content', 'domain', 'deliverable'].includes(i.topic) && !fromClient(i))
     .flatMap(i => i.topic === 'page_list' && st.names.length ? (/\d|only|three|two|four|five|six/i.test(i.quote) ? [] : R.splitList(i.quote).map(n => n[0].toUpperCase() + n.slice(1) + ' page')) : [i.quote]);
@@ -281,7 +281,7 @@ function checklist(st) {
   for (const i of wanted) if (i.topic !== 'look') sure.push(i.quote + ' (details open)');
   if (style.length) sure.push(`Look: ${style.map(i => i.quote).join(', ')} (details open)`);
   const theirs = [...S.items.filter(i => i.label === 'confirmed' && fromClient(i)).map(i => i.quote), ...Object.entries(S.answers).filter(([k, a]) => a.kind === 'client' && fromClient({ topic: k, quote: a.text, side: 'in' })).map(([, a]) => a.text)];
-  return { sure: [...new Set(sure)], theirs: [...new Set(theirs)], detail: st.questions.filter(q => q.items.length && q.items.every(isWanted)).map(q => `${q.d.id === 'look' ? 'Look' : q.items[0].quote}: ${low(q.a)}, or ${low(q.b)}?`),
+  return { sure: [...new Set(sure)], theirs: [...new Set(theirs)], detail: st.questions.filter(q => q.items.length && q.items.every(isWanted)).map(q => `${q.d.id === 'look' ? 'Look' : q.items[0].quote}: ${q.a ? `${low(q.a)}, or ${low(q.b)}?` : shortQ(q)}`),
     wait: st.questions.filter(q => !(q.items.length && q.items.every(isWanted))).map(q => q.conflict ? `Possible conflict: ${q.conflict.title}` : q.items[0] && q.d.id === 'features' ? `${q.d.title}: ${q.items[0].quote}` : q.d.partial ? '' : missingName(st.decisions.find(d => d.id === q.d.id))) .filter(Boolean) };
 }
 
