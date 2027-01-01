@@ -40,6 +40,8 @@ All of these work now.
 ## 5. Architecture and implementation
 A plain HTML, CSS and JavaScript page and one serverless function. The function sends the masked message to Gemini and gets back phrases, topics and stances as fixed JSON. It saves and logs no messages. All decisions are made in `public/rules.js`: does the phrase exist in the message, is it plainly asked for, does another phrase disagree. The AI's reply is never shown to the user. The app only uses it to find positions in the original text, and copies from there. If Gemini fails, the same rules run alone. No database, login, framework or installed package.
 
+Nothing is saved, on purpose. Client messages can hold private details, so there are no accounts and no stored history, as the Round 1 plan said. Closing the tab clears everything. To keep the work, the user copies the brief or saves it as a PDF. The cost is that a project cannot be opened again later. The planned client answer link would need a small database, with links that expire.
+
 ## 6. What changed from the proposal
 1. **Three rounds became two.** Client answers, the clash finder and mixed Hindi and English were planned for Round 3. They are built.
 2. **Vague words affect only themselves.** The plan said any warning word in a clause blocks everything in it. Then "modern website for our bakery, ASAP" could never confirm "website for our bakery". Now "maybe", "if" and "not" affect the clause, while "modern" and "ASAP" affect only themselves. The next sentence matters only if it corrects something, such as "Actually, only staff".
@@ -60,10 +62,11 @@ A plain HTML, CSS and JavaScript page and one serverless function. The function 
 17. **Ideas and today's tools are not orders.** Rows under "Features I'm considering" stay open, and "we are currently using..." is read as background. Both were once read as firm.
 18. **Possible conflicts are shown, not hidden.** "No login" and "customers should see their past orders" pull against each other. Nine such pairs are found by words, even far apart in the message. Both sentences stay, the page says why they pull apart, and the client is asked how to settle it, for example with a code or a private link instead of an account. Some of these pairs can be solved by a good design and others cannot hold in full. The app cannot tell which, so it says "possible" and asks the user to check. The 50 test messages raise none.
 19. **Very large systems get other decisions.** For a request about many countries or thousands of partner systems, questions about logo, pages and domain are left out. The page says that an expert must check whether the system can be built, and it never says Ready. This keeps the promise of Round 1: drawings and the Ready mark are for websites, and now also for small web apps.
+20. **The page now leads a first-time visitor.** Five numbered steps, one "What to do now" line with one button, and points grouped by meaning. A click on a phrase in the message opens its point, with the question to ask beside it, and "Answer" opens that question. "Open in WhatsApp" fills in the questions; the user picks the chat and sends them. In a basic review, "Confirm all" appears under the clear points, for a user who has read them. The rules behind the labels did not change.
 
 ## 7. Testing
 - 54 automatic tests, all passing.
-- A 44-check walk through the site in a real browser: empty and junk input, 12,000 characters, passwords, double clicks, AI down, slow or sending nonsense, a 375-pixel phone screen, and keyboard only. All passing, using a stand-in for Gemini. The full log is in `docs/BROWSER_TESTS.md`.
+- A 54-check walk through the site in a real browser: empty and junk input, 12,000 characters, passwords, double clicks, AI down, slow or sending nonsense, a 375-pixel phone screen, keyboard only, and finding the way by pressing only the next button. All passing, using a stand-in for Gemini. The full log is in `docs/BROWSER_TESTS.md`.
 - Three requests that are not websites (a logo, a video and a poster) get the basic review: five questions, no drawings and never Ready.
 - Every trap on page 10 of the Round 1 plan gives the promised result, even when a stand-in AI wrongly calls everything wanted. Checking this on 1 January found one fault: the order "confirm everything" could itself be labelled Confirmed. It is fixed.
 - Accessibility: the automatic checker axe-core 4.14.1 ran on 40 screens, desktop and 375-pixel phone, against the WCAG 2.1 A and AA rules. It found missing or misplaced headings, and boxes that the keyboard could not scroll. These are fixed, and the last run found no faults. An automatic checker cannot find everything.
@@ -118,7 +121,7 @@ Each set ran for the first time below. All labels were written before any run. T
 
 - This second table shows that the fixes work. It is not a fair score, because the fixes were made for these messages. The first runs are the fair score.
 - An earlier full run, before the six fixes in section 6, point 9, gave the same BriefReady scores: 0 of 36 and 66 of 68. The plain prompt had 14 of 36.
-- Points 10 to 19 of section 6 came after this run. They are covered by automatic tests, and the word check gives the same scores on all 50 messages.
+- Points 10 to 20 of section 6 came after this run. They are covered by automatic tests, and the word check gives the same scores on all 50 messages.
 - The labelled sets hold no long numbered lists. Long requests showed faults that these scores had not (points 13 to 17). They are now permanent tests.
 - These are small sets with labels by the author of the rules. They are a prototype check, not proof of reliability.
 - The original first-run results are in `results/`, in the files ending `-first-run.md`. Seven messages tried by hand on the live site are in `docs/LIVE_CHECK.md`.

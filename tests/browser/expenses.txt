@@ -1,0 +1,29 @@
+Hi, I'm looking for a developer to build a Personal Expense Tracker Web App.
+I want a simple, modern, and user-friendly website where users can track their daily expenses and manage their budgets.
+My Requirements:
+
+1. User registration and login.
+2. Add, edit, and delete expenses.
+3. Categorize expenses (Food, Travel, Shopping, Bills, etc.).
+4. Dashboard showing total income, expenses, and savings.
+5. Charts to visualize monthly spending.
+6. Set monthly budgets and receive alerts when approaching the limit.
+7. Responsive design for mobile and desktop.
+
+Additional Expectations:
+
+* Clean and professional UI.
+* Secure user authentication.
+* Data stored in a database.
+* Smooth navigation and good performance.
+
+My Questions:
+
+1. What technologies would you use?
+2. How long would development take?
+3. What would be your estimated cost?
+
+Looking forward to your proposal!
+Best regards,
+Alex
+Client

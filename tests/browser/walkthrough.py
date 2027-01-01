@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from playwright.async_api import async_playwright
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+GO = 'button:text-is("Continue")'
 SITE, NOKEY, FAKE = 'http://localhost:3100/', 'http://localhost:3101/', 'http://localhost:4010/'
 AI, BASIC = 'button:has-text("Review with AI")', 'button:has-text("Basic review")'
 rows, errors, group = [], [], ''
@@ -24,29 +25,29 @@ async def main():
     state = lambda: g.inner_text('.state')
     async def sample(name, button):
       if await g.is_visible('#restart'): await g.click('#restart')
-      await g.click('text=' + name); await g.click('text=Continue'); await g.click(button); await g.wait_for_selector('.state')
+      await g.click('text=' + name); await g.click(GO); await g.click(button); await g.wait_for_selector('.state')
     async def answer(key, text): await g.fill(f'[id="a-{key}"]', text); await g.press(f'[id="a-{key}"]', 'Enter')
     async def reply():
       if not await g.is_visible('text=Use a sample reply'): await g.click('text=Paste the client’s whole reply')
       await g.click('text=Use a sample reply'); await g.click('text=Match to questions'); await g.click('text=Save these answers')
 
     group = 'Bad and unusual input'
-    await g.goto(SITE); await g.click('text=Continue')
+    await g.goto(SITE); await g.click(GO)
     check('Paste the client' in await g.inner_text('.error'), 'Press Continue with an empty box', 'A message says what to paste')
-    await g.fill('#text', 'asdf qwer zxcv'); await g.click('text=Continue')
+    await g.fill('#text', 'asdf qwer zxcv'); await g.click(GO)
     check('does not look like' in await g.inner_text('.error'), 'Paste nonsense', 'A message says it is not a project request')
     await g.click('text=Review it anyway'); await g.click(BASIC)
     check('0 of 11' in await state(), 'Review the nonsense anyway', 'Nothing is settled, and the page does not break')
     for v in ['questions', 'sites', 'brief']: await g.click('#tab-' + v)
     check(not errors, 'Open every tab with no information', 'No blank page and no script error')
-    await g.click('#restart'); await g.fill('#text', ('We need a website with a gallery, maybe later. ' * 270)[:12000]); await g.click('text=Continue'); await g.click(BASIC)
+    await g.click('#restart'); await g.fill('#text', ('We need a website with a gallery, maybe later. ' * 270)[:12000]); await g.click(GO); await g.click(BASIC)
     for v in ['questions', 'sites', 'brief']: await g.click('#tab-' + v)
     check('Brief: draft' in await g.inner_text('#app'), 'Review 12,000 characters and open every tab', 'All tabs open')
-    await g.click('#restart'); await g.fill('#text', 'Website for my shop <img src=x onerror="window.hacked=1">'); await g.click('text=Continue'); await g.click(BASIC)
+    await g.click('#restart'); await g.fill('#text', 'Website for my shop <img src=x onerror="window.hacked=1">'); await g.click(GO); await g.click(BASIC)
     check(not await g.evaluate('window.hacked'), 'Paste HTML with a script inside', 'It is shown as text and does not run')
 
     group = 'Private details'
-    await g.click('#restart'); await g.fill('#text', 'Website for my shop. Call 9876543210. password: abc123'); await g.click('text=Continue')
+    await g.click('#restart'); await g.fill('#text', 'Website for my shop. Call 9876543210. password: abc123'); await g.click(GO)
     check(await g.locator(AI).is_disabled() and await g.locator(BASIC).is_disabled(), 'Paste a message with a password', 'Both reviews are blocked until it is removed')
     await g.click('text=Remove it from'); await g.fill('#hideword', 'shop'); await g.click('button:text-is("Hide")'); await g.click(AI); await g.wait_for_selector('.state')
     seen = fake('seen'); check('9876543210' not in seen and 'abc123' not in seen and 'shop' not in seen, 'Remove the password, hide the word “shop”, and review', 'The AI never receives the phone number, password or hidden word')
@@ -76,12 +77,12 @@ async def main():
 
     group = 'When the AI has problems'
     for mode, falls in [('down', True), ('junk', True), ('old', False), ('slow', False)]:
-      fake('mode/' + mode); await g.click('#restart'); await g.click('text=Bakery website'); await g.click('text=Continue'); await g.dblclick(AI); await g.wait_for_selector('.state')
+      fake('mode/' + mode); await g.click('#restart'); await g.click('text=Bakery website'); await g.click(GO); await g.dblclick(AI); await g.wait_for_selector('.state')
       name = {'down': 'The AI is down', 'junk': 'The AI sends nonsense', 'old': 'The AI refuses the newer request format', 'slow': 'The AI takes 3 seconds'}[mode]
       check(('did not answer' in await g.inner_text('#app')) == falls, name + ', and the button is double-clicked', 'A basic review opens and says why' if falls else 'The full review opens')
-    fake('mode/ok'); n = await cx.new_page(); n.on('pageerror', lambda e: errors.append(str(e))); await n.goto(NOKEY); await n.click('text=Bakery website'); await n.click('text=Continue'); await n.wait_for_selector('text=AI review is not available')
+    fake('mode/ok'); n = await cx.new_page(); n.on('pageerror', lambda e: errors.append(str(e))); await n.goto(NOKEY); await n.click('text=Bakery website'); await n.click(GO); await n.wait_for_selector('text=AI review is not available')
     check(await n.locator(AI).is_disabled(), 'Open a site with no AI key', 'AI review is off and the page says so')
-    await n.click(BASIC); await n.click('button:has-text("Confirm")'); check('1 confirmed' in await n.inner_text('.state'), 'Use the basic review there and confirm a phrase', 'It works without any AI')
+    await n.click(BASIC); await n.click('.item button:has-text("Confirm")'); check('1 confirmed' in await n.inner_text('.state'), 'Use the basic review there and confirm a phrase', 'It works without any AI')
 
     group = 'One vague line'
     await sample('One vague line', BASIC); await g.click('#tab-questions')
@@ -105,7 +106,7 @@ async def main():
     await sample('Gym logo', BASIC); check(await g.locator('#tab-sites').count() == 0 and 'of 5 decisions' in await state(), 'Review the gym logo', 'Five questions, no drawings')
 
     group = 'Phone and keyboard'
-    m = await b.new_page(viewport={'width': 375, 'height': 740}); await m.goto(SITE); await m.click('text=Bakery website'); await m.click('text=Continue'); await m.click(BASIC)
+    m = await b.new_page(viewport={'width': 375, 'height': 740}); await m.goto(SITE); await m.click('text=Bakery website'); await m.click(GO); await m.click(BASIC)
     for v, name in [('review', 'Review'), ('questions', 'Questions'), ('sites', 'Two builders'), ('brief', 'Brief')]:
       await m.click('#tab-' + v); check(await m.evaluate('document.documentElement.scrollWidth') <= 375, f'{name} on a 375-pixel screen', 'No sideways scrolling')
     k = await b.new_page(); await k.goto(SITE)
@@ -117,15 +118,27 @@ async def main():
     check(all(done) and '1 confirmed' in await k.inner_text('.state'), 'Paste to first Confirm with the keyboard only', 'Every step can be reached')
     group = 'Requests that pull against each other'
     await g.set_viewport_size({'width': 1280, 'height': 860}); await g.goto(SITE)
-    await g.fill('#text', 'Website for my tiffin service. No login. Customers should see their past orders. Budget is Rs 20,000.'); await g.click('text=Continue'); await g.click(BASIC); await g.wait_for_selector('.state')
+    await g.fill('#text', 'Website for my tiffin service. No login. Customers should see their past orders. Budget is Rs 20,000.'); await g.click(GO); await g.click(BASIC); await g.wait_for_selector('.state')
     seen = await g.inner_text('#app'); check('1 possible conflict' in await state() and 'No login, but personal pages' in seen and 'Customers should see their past orders' in await g.inner_text('.conflicts'), 'Ask for no login, and for past orders', 'A possible conflict shows both sentences and the reason')
     await g.click('#tab-questions'); await g.click('button:has-text("By a code or a private link, without an account")'); await g.click('#tab-brief')
     check('conflict' not in await state() and 'By a code or a private link, without an account' in await g.inner_text('.brief'), 'Record which side the client chose', 'The point is settled and both sentences stay in the brief with the answer')
     await g.click('#restart'); await g.fill('#text', subprocess.run(['node', '--input-type=module', '-e', "import { PARADOX } from './tests/long.js'; process.stdout.write(PARADOX)"], cwd=ROOT, capture_output=True, text=True).stdout)
-    await g.click('text=Continue'); await g.click(BASIC); await g.wait_for_selector('.state'); fits = []
+    await g.click(GO); await g.click(BASIC); await g.wait_for_selector('.state'); fits = []
     await g.set_viewport_size({'width': 375, 'height': 800})
     for v in ['review', 'questions', 'sites', 'brief']: await g.click('#tab-' + v); fits.append(await g.evaluate('document.documentElement.scrollWidth <= innerWidth'))
     check('8 possible conflicts' in await state() and '0 of 7' in await state() and all(fits), 'Review a 10,300-character request for a worldwide system on a phone', '8 possible conflicts, no questions about logo or pages, and nothing wider than the screen')
+
+    group = 'Finding the way without help'
+    fake('mode/ok'); await g.set_viewport_size({'width': 1280, 'height': 860}); await g.goto(SITE); await g.click(GO)
+    check('Try an example' in await g.inner_text('#app') and await g.locator('.path [aria-current]').inner_text() == '1\nPaste the message', 'Open the site for the first time', 'Five numbered steps, and examples to try')
+    await sample('Bakery website', AI); await g.click('#message mark:has-text("ASAP")'); check('What date do you need it live' in await g.inner_text('.item.hot'), 'Click the phrase “ASAP” in the message', 'Its point opens, with the question to ask')
+    await g.click('.item.hot .ask button'); check('What date do you need it live' in await g.inner_text('.question.hot') and await g.locator('#tab-questions[aria-current]').count() == 1, 'Press Answer beside it', 'The same question opens, ready for the answer')
+    await g.click('.chip.gm'); check('Nobody mentioned this' in await g.inner_text('.hot'), 'Click the count “7 missing”', 'The missing points open')
+    for want in ['Ask the client', 'Get the brief']: await g.click('.guide button'); check(want in await g.inner_text('nav.tabs [aria-current]'), 'Press only the “What to do now” button', f'It leads to “{want}”')
+    await g.click('#tab-questions'); await g.click('text=More pages…'); check('Write their names' in await g.inner_text('.question .error') and '0 of 11' in await state(), 'Click “More pages…”', 'It asks which pages, and settles nothing')
+    link = await g.get_attribute('a.button', 'href'); check(link.startswith('https://wa.me/?text=Hi!') and 'message%20you' in link, 'Look at “Open in WhatsApp”', 'It holds the questions. The user picks the chat and sends them')
+    await g.goto(SITE); await g.fill('#text', open(ROOT / 'tests/browser/expenses.txt', encoding='utf-8').read()); await g.click(GO); await g.click(BASIC); await g.wait_for_selector('.state'); n = await g.locator('#g-gy .item').count()
+    check('0 confirmed' in await state() and n > 3, 'Basic review of a long list', 'Nothing is Confirmed yet'); await g.click('text=Confirm all'); check(f'{n} confirmed' in await state() and 'Ready' not in await g.inner_text('.state strong'), 'Read them all and press Confirm all', 'Only those points are Confirmed, and the open ones stay open')
 
     group = 'Whole run'; check(not errors, 'Script errors on any page', 'None')
     await b.close(); return version
