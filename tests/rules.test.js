@@ -233,6 +233,49 @@ test('a date without a year is read as the next one, or the year is asked', () =
   assert.equal(R.dateProblem('31 February'), 'nodate'); R.clock.today = today;
 });
 
+const phrases = t => R.review(t, null).map(i => (i.clash ? 'clash' : i.firm || 'open') + ': ' + i.quote);
+
+test('two firm statements that cannot both be true are caught', () => {
+  for (const t of ['One page only. Separate pages for menu and contact.', 'We have a domain. Please buy a domain for us.', 'You buy the hosting. We already have hosting.', 'I will write the text. You write the text.', 'My brother will provide photos. Please arrange the photos.',
+    'Use blue and white. Use red and black.', 'Two rounds of changes. Unlimited revisions.', 'Maximum 2 changes. I want five rounds of changes.', 'No maintenance needed. We need monthly updates after launch.', 'Website with no login. Customers should log in.', 'Budget ₹10,000 max. We can pay ₹25,000.', 'Only three pages. Home, About, Services, Contact and Blog pages.'])
+    assert.equal(R.review(t, null).filter(i => i.clash).length, 2, t);
+});
+
+test('statements that fit together are not called a clash', () => {
+  for (const t of ['You set up hosting. We have the domain.', 'I will write the text. You take the photos.', 'Blue header. White background.', 'We open on 1 March. Website live by 20 February.', 'Launch on 10 February. Our event is on 20 February.', 'Call me on 5 January. Launch on 20 January.',
+    'Budget ₹10,000. Hosting ₹2,000 per year.', 'Total ₹30,000. Advance ₹10,000.', 'I can pay 15k. Domain costs ₹900.', 'Budget between ₹10,000 and ₹15,000.', 'No online payment. Customers pay by cash on delivery.'])
+    assert.ok(!R.review(t, null).some(i => i.clash), t);
+});
+
+test('wishes outside the word lists are still shown', () => {
+  const all = (t, list) => { const p = phrases(t); for (const x of list) assert.ok(p.some(l => l.endsWith(': ' + x)), x + ' not in ' + p); };
+  all('I want an e-commerce site for my clothing brand with size filters, wishlist and coupon codes.', ['size filters', 'wishlist', 'coupon codes']);
+  all('Build me a website for my gym with membership plans, trainer profiles and a BMI calculator.', ['membership plans', 'trainer profiles', 'BMI calculator']);
+  all('Need website for hospital: doctors list, appointment booking, lab reports download, English and Tamil.', ['doctors list', 'appointment booking', 'lab reports download', 'English', 'Tamil']);
+  all('Want online store, cart, UPI payment and a return policy page.', ['online store', 'cart', 'UPI payment', 'return policy page']);
+});
+
+test('vague words and small talk are not shown as wishes', () => {
+  for (const t of ['Need a nice website for my dance school, quickly. Parents should be able to book classes. Maybe a gallery. My brother will send some photos.', 'I need one for my gym, soon. Send me a quote.', 'Want website for my shop with best price, good support and full satisfaction.', 'We need a website, urgently, for the new branch, next week, with payment.', 'Website for my cafe, please, with love from Ravi.', 'We need a simple website for our family business, nothing complicated.'])
+    assert.deepEqual(R.findPhrases(t).filter(p => p.topic === 'features' && !p.name).map(p => t.slice(p.start, p.end)), [], t);
+});
+
+test('an answer must contain an answer', () => {
+  const junk = ['hmm', 'lol', 'hello', 'good', 'thanks', 'same', 'you know', 'normal', 'standard', 'both', 'all', 'next week', 'cheap', 'check with my brother', 'my brother knows', 'like others', 'something nice', 'many', '👍', 'yes please', 'ok'];
+  for (const d of R.TEMPLATES.website) for (const j of junk) assert.notEqual(R.checkAnswer(d.id, j, ['Home', 'Menu']), '', d.id + ' ' + j);
+  const real = { content: ['Me', 'You write the text', 'Text is ready', 'Main likh dunga'], done: ['Orders reach my phone', 'When it is live', 'When form emails come to me'], look: ['Our logo colours', 'Something like airbnb.com', 'Use our brochure as reference'], domain: ['We already have both', 'You set up', 'Hamare paas hai', 'Domain is with us'],
+    structure: ['One long page', 'Alag alag pages'], care: ['None', 'Monthly updates', 'We will do it ourselves'], page_list: ['Only those pages', 'Add a gallery page', 'Home, Coaches, Fees', 'That is all'], features: ['They message us', 'By UPI', 'Just information'], budget: ['15k', 'Quote first'], approval: ['My father, 3 revisions', 'No limit'], deadline: ['Feb 10'] };
+  for (const k in real) for (const a of real[k]) assert.equal(R.checkAnswer(k, a, ['Home', 'Menu']), '', k + ' ' + a);
+  assert.notEqual(R.checkAnswer('budget', '10k to 15k'), '');
+});
+
+test('questions fit what was said', () => {
+  const q = t => R.standing({ text: t, type: 'website', items: R.review(t, null), answers: {} }).questions.map(x => x.q).join(' | ');
+  assert.match(q('Website chahiye. Login nahi chahiye.'), /Login nahi chahiye”\. So I leave that out/); assert.doesNotMatch(q('Website chahiye. Login nahi chahiye.'), /Who needs to log in/);
+  assert.match(q('Website. Budget between ₹10,000 and ₹15,000.'), /most you want to spend/); assert.match(q('Website live by 31 February.'), /not in the calendar/);
+  assert.match(q('We need a website. We need hosting.'), /set them up/);
+});
+
 test('odd input never throws', () => {
   for (const t of ['', '   ', '!!!', '🍰🍰🍰', 'a'.repeat(4000), '((([[[', 'İİİ website İİ', '\n\n\n', '<script>alert(1)</script> website', '? . ? .', 'no no no not never']) {
     const type = R.detectType(t) || 'other';
