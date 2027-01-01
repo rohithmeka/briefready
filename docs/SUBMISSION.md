@@ -121,7 +121,7 @@ Each set ran for the first time below. All labels were written before any run. T
 - Points 10 to 19 of section 6 came after this run. They are covered by automatic tests, and the word check gives the same scores on all 50 messages.
 - The labelled sets hold no long numbered lists. Long requests showed faults that these scores had not (points 13 to 17). They are now permanent tests.
 - These are small sets with labels by the author of the rules. They are a prototype check, not proof of reliability.
-- The original first-run results are in `results/`, in the files ending `-first-run.md`. Three messages tried by hand on the live site are in `docs/LIVE_CHECK.md`.
+- The original first-run results are in `results/`, in the files ending `-first-run.md`. Seven messages tried by hand on the live site are in `docs/LIVE_CHECK.md`.
 
 **Not done yet:** a second person's labels, user tests with freelancers, and a try with a real screen reader. The phone checks used a phone-sized browser window, not a real phone.
 

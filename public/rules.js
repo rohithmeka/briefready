@@ -620,6 +620,9 @@ export function review(text, ai, sent = text) {
       // where the code knows the phrase its own topic wins, and the lighter topics need the code's own full statement.
       const own = words.find(w => overlaps(w, span) && w.end - w.start >= (span.end - span.start) / 2);
       const topic = own && (own.topic === 'page_list' || a.topic !== 'deliverable') ? own.topic : a.topic;
+      // The AI marked "website" and "bakery" apart, or added "users can" in front. The code's own wording of the same point is used.
+      const inside = own && span.start >= own.start && span.end <= own.end, extra = own?.listed && own.end === span.end && own.start > span.start && clean(text.slice(span.start, own.start));
+      if ((own?.topic === 'deliverable' && a.topic === 'deliverable' && own.side && inside) || (extra && new RegExp(`^${VISITORS.source}(?: can| to| could)? $`).test(extra))) span = { start: own.start, end: own.end };
       if (own?.topic === 'page_list' || own?.role) span = { start: own.start, end: own.end };   // "Home and Contact pages": the names are one point, "pages" is another
       // "our company website": when only the longer wording fails, the code's own plain words for the thing being made are used.
       const what = a.topic === 'deliverable' && !meaning(text, span, topic).side && words.find(w => w.topic === 'deliverable' && w.side && w.start >= span.start && w.end <= span.end);

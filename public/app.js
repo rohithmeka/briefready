@@ -278,7 +278,7 @@ async function copy(text, done) {
 function begin(ai, notice, sent) {
   S.items = R.review(S.text, ai, sent);
   Object.assign(S, { step: 'work', view: 'review', notice, busy: false, error: '', source: SOURCES[0], type: S.type || R.detectType(S.text) || 'website' });
-  draw('#h');
+  draw('#h'); say('The review is ready');
 }
 const item = k => S.items.find(i => i.id === k);
 const decision = k => k.split(':')[0];
