@@ -85,7 +85,8 @@ Each set ran for the first time below. All labels were written before any run. T
 | 10 fresh, written after the first fix | 9 | 2 of 12 | 23 of 25 | 7 of 12 |
 | **Together** | **29 of 30** | **5 of 33 (15%)** | **63 of 67 (94%)** | **12 of 33 (36%)** |
 
-- All 100 stated points were found.
+- Why 33 here and 36 below: in the first run, Gemini's free limit left one fresh message unanswered. It holds 3 open phrases and 1 firm point, so they are not counted. The final run has answers for all 30 messages.
+- All 100 stated points in the answered messages were found.
 - Every line BriefReady confirmed is the client's own words. The plain prompt gave 91 confirmed lines that are not. Some of those may be fair rewording.
 - The target for open phrases was 0, and it was missed. Four of the five mistakes were one pattern: "Four pages:" followed by five names.
 - In a simulation, about 98,600 single wrong AI replies to these 50 messages put no open phrase into Confirmed.
